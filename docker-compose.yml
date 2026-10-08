@@ -1,0 +1,114 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4   # Postgres 16 + PostGIS 3.4 preinstalled
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: twin
+      POSTGRES_PASSWORD: twin       # dev only
+      POSTGRES_DB: twin
+    ports:
+      - "127.0.0.1:5432:5432"       # localhost only; "5432:5432" would expose the DB to your whole network
+    # Run the server in UTC (all timestamps are UTC).
+    command: postgres -c timezone=UTC -c log_timezone=UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Runs once, only when the data volume is empty (first start).
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:                    # "healthy" = accepting connections; the services below wait for this
+      test: ["CMD-SHELL", "pg_isready -U twin -d twin"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  kafka:
+    image: apache/kafka:3.8.0       # official image; KRaft mode = Kafka manages its own metadata, no Zookeeper
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9092:9092"       # for tools on your own machine
+    environment:
+      # One process plays both roles: broker (stores/serves messages) and controller (cluster metadata).
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw   # any fixed 22-character id; identifies this cluster's data
+      # Three listeners. Kafka tells every client "reconnect to the ADVERTISED address", so each kind of
+      # client needs an address it can actually reach:
+      #   PLAINTEXT  9092   localhost:9092  -> programs running on your machine (and the kafka CLI inside the container)
+      #   INTERNAL   19092  kafka:19092     -> other containers (api, consumer, simulator) on the compose network
+      #   CONTROLLER 9093                   -> Kafka's own internal traffic
+      KAFKA_LISTENERS: PLAINTEXT://:9092,INTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,INTERNAL://kafka:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_NUM_PARTITIONS: 3                 # topics created automatically get 3 partitions
+      # A single node can't keep 3 copies of anything, so internal topics use 1.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0   # don't wait 3 s before the first consumer starts
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 20s
+      retries: 12
+      start_period: 20s
+
+  # ---- the Python services run in containers, so Windows never has to load their compiled libraries ----
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://twin:twin@db:5432/twin   # "db" = the service name above, not localhost
+      KAFKA_BOOTSTRAP: kafka:19092
+    ports:
+      - "127.0.0.1:8000:8000"       # the dashboard (on your machine) talks to http://localhost:8000
+    depends_on:
+      db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  consumer:                          # Kafka -> database writer (same image as the API, different command)
+    build: ./backend
+    command: python -m app.consumer
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://twin:twin@db:5432/twin
+      KAFKA_BOOTSTRAP: kafka:19092
+    depends_on:
+      db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  simulator:                         # live readings every 5 s
+    build: ./simulator
+    command: python generate_data.py --bootstrap kafka:19092 --api-url http://api:8000
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }   # the simulator asks the API which sensor ids exist
+      kafka: { condition: service_healthy }
+
+  # Automated tests. Not started by "docker compose up" (profile); run with: docker compose run --rm tests
+  tests:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.test
+    profiles: ["test"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://twin:twin@db:5432/twin
+      KAFKA_BOOTSTRAP: kafka:19092
+    volumes:
+      - ./backend/app:/app/app       # the code under test: edits apply without rebuilding the image
+      - ./backend/tests:/app/tests
+    depends_on:
+      db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  kafka-data:

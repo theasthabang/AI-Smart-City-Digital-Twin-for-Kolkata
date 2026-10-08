@@ -1,0 +1,61 @@
+/* Design tokens: the only place colors, type sizes, spacing and radius are defined.
+   Components use var(--name) and never hard-code a value. AQI colors live in utils/aqi.js. */
+:root {
+  color-scheme: light;
+
+  /* Color */
+  --bg: #F7F8FA;
+  --surface: #FFFFFF;
+  --border: #E5E7EB;
+  --text: #111827;
+  --muted: #6B7280;
+  --accent: #1E3A5F;           /* the one accent: links, focus, selection, chart line */
+  --accent-contrast: #FFFFFF;  /* text on top of --accent */
+  --accent-soft: #F6F8FB;      /* quiet hover / selected background */
+  --skeleton: #E9ECF0;
+  --marker-outline: #FFFFFF;   /* thin outline around map markers */
+
+  /* Status (text + dot color, background, border). Always paired with a text label. */
+  --success: #166534;  --success-bg: #E8F5EC;  --success-border: #BFE3CB;
+  --warning: #92400E;  --warning-bg: #FDF3DC;  --warning-border: #F1DAA0;
+  --error:   #991B1B;  --error-bg:   #FBEAEA;  --error-border:   #F0C4C4;
+
+  /* Type */
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+
+  /* Spacing: an 8px grid (4px for tight gaps) */
+  --space-half: 4px;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+
+  --radius: 8px;
+  --panel-width: 360px;
+  --topbar-height: 48px;
+}
+
+/* Switch with: document.documentElement.dataset.theme = 'dark' */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0E1319;
+  --surface: #151B23;
+  --border: #2B3440;
+  --text: #E6E9EE;
+  --muted: #9AA4B2;
+  --accent: #8FB0DA;           /* a lighter tint of the same navy, so it stays visible on dark */
+  --accent-contrast: #0E1319;
+  --accent-soft: #1B2635;
+  --skeleton: #232B36;
+  --marker-outline: #FFFFFF;
+
+  --success: #7EE0A0;  --success-bg: #12281B;  --success-border: #24533A;
+  --warning: #F2C66D;  --warning-bg: #2B2312;  --warning-border: #5B4A1E;
+  --error:   #F5A3A3;  --error-bg:   #2E1717;  --error-border:   #5E2C2C;
+}

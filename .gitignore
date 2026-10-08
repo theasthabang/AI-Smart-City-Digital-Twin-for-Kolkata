@@ -1,0 +1,52 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+coverage/
+npm-debug.log*
+yarn-error.log*
+*.local
+
+# Secrets (kabhi commit mat karo)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Project runtime data
+backend/data/
+*.log
+logs/
+
+# Notebooks and ML (bade ya dubara ban sakne wale files)
+.ipynb_checkpoints/
+data/raw/
+ml/data/
+# ml/models/*.pkl   <- agar model file bahut badi ho to is line se comment hata do
+
+# Editor and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local overrides and archives
+docker-compose.override.yml
+*.zip

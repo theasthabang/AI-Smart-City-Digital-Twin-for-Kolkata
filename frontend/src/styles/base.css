@@ -1,0 +1,102 @@
+/* Page chrome and layout. Reusable pieces (card, stat, badge, skeleton) are in ui.css. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  font-family: var(--font);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  font-variant-numeric: tabular-nums; /* digits have equal width, so numbers don't jitter as they update */
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; }
+
+/* One visible focus style for everything keyboard-reachable. */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* ---- App frame ---- */
+.app { display: flex; flex-direction: column; height: 100%; height: 100dvh; }
+
+.topbar {
+  flex: none; display: flex; align-items: center; gap: var(--space-2);
+  min-height: var(--topbar-height); padding: var(--space-1) var(--space-2);
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.topbar h1 { font-size: var(--text-md); font-weight: 600; }
+.topbar__updated { margin-left: auto; font-size: var(--text-sm); color: var(--muted); }
+
+.banner {
+  flex: none; padding: var(--space-1) var(--space-2); font-size: var(--text-sm);
+  color: var(--error); background: var(--error-bg); border-bottom: 1px solid var(--error-border);
+}
+
+.workspace {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel-width);
+}
+.main-col {
+  display: flex; flex-direction: column; gap: var(--space-2);
+  min-width: 0; min-height: 0; padding: var(--space-2);
+}
+
+/* ---- Summary tiles (above the map) ---- */
+.tiles { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
+
+/* ---- Map ---- */
+.map-wrap {
+  position: relative; flex: 1; min-height: 0; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+/* Absolute fill: Leaflet needs a container with a real height, or the map is invisible. */
+.map { position: absolute; inset: 0; }
+
+.map-message {
+  position: absolute; z-index: 1000; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  max-width: min(80%, 360px); padding: var(--space-2); text-align: center;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.map-message--error { color: var(--error); border-color: var(--error-border); }
+
+/* ---- Side panel (bottom sheet on narrow screens) ---- */
+.panel {
+  min-width: 0; overflow-y: auto; padding: var(--space-2);
+  background: var(--surface); border-left: 1px solid var(--border);
+}
+.panel--empty {
+  display: flex; align-items: center; justify-content: center;
+  text-align: center; color: var(--muted);
+}
+.panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-1); }
+.panel__title { font-size: var(--text-lg); font-weight: 600; line-height: 1.3; }
+.panel__section { margin: var(--space-2) 0 var(--space-1); font-size: var(--text-sm); font-weight: 600; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); margin-top: var(--space-2); }
+.metric { padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius); }
+.note { margin-top: var(--space-1); font-size: var(--text-xs); color: var(--muted); }
+.note--error { color: var(--error); }
+
+.icon-btn {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; cursor: pointer;
+  color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.icon-btn:hover { color: var(--text); background: var(--accent-soft); }
+
+/* Narrow screens: summary tiles, map, then the panel as a bottom sheet. The page never scrolls. */
+@media (max-width: 800px) {
+  .topbar { flex-wrap: wrap; gap: var(--space-half) var(--space-1); }
+  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .main-col { padding: var(--space-1); gap: var(--space-1); }
+  .map-wrap { min-height: 200px; }
+  .panel {
+    max-height: 55dvh; border-left: 0; border-top: 1px solid var(--border);
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .panel--empty { padding: var(--space-1) var(--space-2); }
+}
