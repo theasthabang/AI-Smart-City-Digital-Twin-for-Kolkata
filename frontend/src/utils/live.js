@@ -3,6 +3,7 @@
 // so React.memo can skip it.
 
 export const POLL_MS = 5000          // polling interval while the socket is down
+export const IDLE_MS = 35000         // no message of ANY type for this long = the connection is dead (the server pings every 15 s)
 const BACKOFF_BASE_MS = 1000
 const BACKOFF_MAX_MS = 30000
 
@@ -48,7 +49,8 @@ export const initialLiveState = {
   socket: 'connecting', // connecting (first attempt only) | open | closed
   pollFailures: 0,    // HTTP loads that failed in a row (reset by a success)
   error: null,        // message of the last failed HTTP load
-  lastUpdated: null,
+  lastUpdated: null,  // when the DATA last changed (a snapshot or a readings batch)
+  lastMessageAt: null, // when ANY message last arrived (pings included): proof that the connection is alive
 }
 
 export function liveReducer(state, action) {
@@ -62,9 +64,11 @@ export function liveReducer(state, action) {
     case 'load_failed':
       return { ...state, pollFailures: state.pollFailures + 1, error: action.message }
     case 'readings':
-      return { ...state, sensors: applyReadings(state.sensors, action.data), lastUpdated: action.at }
+      return { ...state, sensors: applyReadings(state.sensors, action.data), lastUpdated: action.at, lastMessageAt: action.at }
+    case 'heartbeat': // a ping (or any message type we don't use): the connection lives, the data did not change
+      return { ...state, lastMessageAt: action.at }
     case 'socket_open':
-      return { ...state, socket: 'open' }
+      return { ...state, socket: 'open', lastMessageAt: action.at }
     case 'socket_closed':
       return { ...state, socket: 'closed' }
     default:
@@ -79,4 +83,11 @@ export function deriveStatus(state) {
   if (state.socket === 'open') return 'live'
   if (state.socket === 'connecting') return 'connecting'
   return state.pollFailures >= 2 ? 'offline' : 'reconnecting'
+}
+
+// The badge must never say "live" while nothing is arriving. The hook closes a silent socket after IDLE_MS, but its
+// timer can be late (a sleeping laptop, a background tab), so the badge also checks the clock itself.
+export function effectiveStatus(status, lastMessageAt, now) {
+  if (status === 'live' && lastMessageAt && now - lastMessageAt.getTime() > IDLE_MS) return 'reconnecting'
+  return status
 }

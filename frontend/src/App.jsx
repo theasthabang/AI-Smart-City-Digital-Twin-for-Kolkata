@@ -9,14 +9,14 @@ import SensorPanel from './components/SensorPanel.jsx'
 
 export default function App() {
   // One live data source for the whole app: HTTP first, then the websocket (polling while it is down).
-  const { sensors, status, lastUpdated, loading, error } = useLiveSensors()
+  const { sensors, status, lastUpdated, lastMessageAt, loading, error } = useLiveSensors()
   const now = useNow(5000) // drives the stale check; re-evaluated every 5 s
   const [selectedId, setSelectedId] = useState(null)
   const selected = sensors?.find((s) => s.id === selectedId) ?? null
 
   return (
     <div className="app">
-      <StatusBar status={status} lastUpdated={lastUpdated} error={error} />
+      <StatusBar status={status} lastUpdated={lastUpdated} lastMessageAt={lastMessageAt} error={error} />
       <div className="workspace">
         <div className="main-col">
           <SummaryCards sensors={sensors} now={now} loading={loading} />

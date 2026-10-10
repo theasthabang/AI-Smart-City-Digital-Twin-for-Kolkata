@@ -50,3 +50,4 @@ desktop.ini
 # Local overrides and archives
 docker-compose.override.yml
 *.zip
+project_snapshot_part*.txt

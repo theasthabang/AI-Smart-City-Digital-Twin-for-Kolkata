@@ -1,4 +1,5 @@
 import { useNow } from '../hooks/useNow.js'
+import { effectiveStatus } from '../utils/live.js'
 import { timeAgo } from '../utils/time.js'
 import { Badge } from './ui'
 
@@ -10,9 +11,11 @@ const STATUS = {
   offline:      { tone: 'error',   label: 'Offline' },
 }
 
-export default function StatusBar({ status = 'connecting', lastUpdated, error }) {
+export default function StatusBar({ status = 'connecting', lastUpdated, lastMessageAt, error }) {
   const now = useNow(1000) // only this small component re-renders every second
-  const { tone, label } = STATUS[status] ?? STATUS.connecting
+  // Never "Live" while nothing has arrived for a long time, even if the hook's own timer is late.
+  const shown = effectiveStatus(status, lastMessageAt, now)
+  const { tone, label } = STATUS[shown] ?? STATUS.connecting
 
   return (
     <>

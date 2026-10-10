@@ -6,7 +6,7 @@ import threading
 import pytest
 from pydantic import AwareDatetime, BaseModel, Field
 
-from conftest import offsets, produce, read_dlq, running_consumer, wait_until
+from backend.tests.conftest import offsets, produce, read_dlq, running_consumer, wait_until
 
 
 def reading(sensor_id, aqi, second):
