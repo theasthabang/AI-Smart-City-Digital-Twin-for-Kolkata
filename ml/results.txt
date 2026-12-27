@@ -1,0 +1,6 @@
+train rows: 1,964,947   test rows: 255,260
+PM2.5 (ug/m3)              MAE    RMSE   MAE 1h   MAE 6h  MAE 12h  MAE 24h
+Same as now               15.0    25.0      4.1     14.2     17.8     14.7
+Same hour yesterday       14.6    21.7     14.6     14.7     14.6     14.7
+Last 24 h average         15.0    21.8     11.9     13.6     15.0     17.4
+LightGBM                  12.2    18.2      6.5     11.4     12.9     14.2

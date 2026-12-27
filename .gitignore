@@ -51,3 +51,6 @@ desktop.ini
 docker-compose.override.yml
 *.zip
 project_snapshot_part*.txt
+ml/data/
+
+ml/data/
