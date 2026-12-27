@@ -20,6 +20,8 @@ vi.mock('react-leaflet', () => ({
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
   LineChart: ({ data, children }) => { lineData.last = data; return <div data-testid="chart" data-points={data.length}>{children}</div> },
+    ComposedChart: ({ data, children }) => { lineData.last = data; return <div data-testid="chart" data-points={data.length}>{children}</div> },
+  Area: () => null,
   XAxis: () => null, YAxis: () => null, CartesianGrid: () => null, Tooltip: () => null, Line: () => null,
 }))
 
@@ -200,7 +202,7 @@ describe('components', () => {
     const mk = (id, ageMs) => ({ id, name: `S${id}`, aqi: 120, pm25: 1, temperature: 1, timestamp: new Date(now - ageMs).toISOString(), position: [22.5, 88.3] })
     render(<MapView sensors={[mk(1, 10_000), mk(2, 121_000)]} loading={false} error={null} now={now} selectedId={null} onSelect={() => {}} />)
     const fill = (n) => screen.getByText((_, el) => el?.dataset?.name === n).dataset.fill
-    expect(fill('S1')).toBe('#DE8F45')   // Poor band color
+    expect(fill('S1')).toBe('#D9B84A')   // Poor band color
     expect(fill('S2')).toBe('#9AA1AC')   // STALE_COLOR
   })
 
@@ -254,7 +256,7 @@ describe('components', () => {
     await tick(5100)
     expect(screen.getByText('Offline')).toBeTruthy()
     expect(screen.getByText(/Couldn't load sensors/)).toBeTruthy()
-    expect(screen.getAllByText('—').length).toBe(3)
+    expect(screen.getAllByText('—').length).toBe(4)
     expect(screen.getByText('Waiting for first update…')).toBeTruthy()
   })
 })

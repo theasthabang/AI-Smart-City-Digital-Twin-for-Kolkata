@@ -2,6 +2,7 @@ import { Area, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis }
 import { mergeHistoryAndForecast } from '../utils/chartData.js'
 import { formatIstTime, istTicks } from '../utils/time.js'
 
+
 function Tip({ active, payload }) {
   if (!active || !payload?.length) return null
   const row = payload[0].payload
@@ -17,7 +18,8 @@ function Tip({ active, payload }) {
 }
 
 export default function AqiChart({ points, forecast, now, sensorName }) {
-  const { data, hasForecast } = mergeHistoryAndForecast(points, forecast, now)
+const rows = Array.isArray(forecast) ? forecast : forecast?.data
+const { data, hasForecast } = mergeHistoryAndForecast(points, rows, now)
   const min = data[0].t
   const max = data[data.length - 1].t
 
