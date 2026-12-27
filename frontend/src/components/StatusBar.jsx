@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useNow } from '../hooks/useNow.js'
 import { effectiveStatus } from '../utils/live.js'
 import { timeAgo } from '../utils/time.js'
@@ -11,19 +12,30 @@ const STATUS = {
   offline:      { tone: 'error',   label: 'Offline' },
 }
 
-export default function StatusBar({ status = 'connecting', lastUpdated, lastMessageAt, error }) {
-  const now = useNow(1000) // only this small component re-renders every second
+export default function StatusBar({ status = 'connecting', lastUpdated, lastMessageAt, error, tabs }) {
+  const now = useNow(1000) // only this small component re-renders every second (on the server's clock)
   // Never "Live" while nothing has arrived for a long time, even if the hook's own timer is late.
   const shown = effectiveStatus(status, lastMessageAt, now)
   const { tone, label } = STATUS[shown] ?? STATUS.connecting
+
+  // The ONLY live region on the page: a screen reader hears "Live", "Reconnecting" or "Offline" when the
+  // connection changes. Data updates and "Updated x ago" are never announced.
+  const [announcement, setAnnouncement] = useState('')
+  useEffect(() => {
+    if (shown !== 'connecting') setAnnouncement(`Connection status: ${label}`)
+  }, [shown, label])
 
   return (
     <>
       <header className="topbar">
         <h1>Kolkata City Twin</h1>
+        {tabs}
         <Badge tone={tone}>{label}</Badge>
         <span className="topbar__updated">
           {lastUpdated ? `Updated ${timeAgo(now - lastUpdated.getTime())}` : 'Waiting for first update…'}
+        </span>
+        <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {announcement}
         </span>
       </header>
       {error && (

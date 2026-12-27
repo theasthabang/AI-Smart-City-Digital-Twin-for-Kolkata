@@ -4,7 +4,7 @@ from sqlalchemy import text
 # unnest() turns five parallel arrays into five columns, one row per position, so ONE statement
 # inserts the whole batch (instead of one INSERT per row).
 # ON CONFLICT (sensor_id, timestamp) DO NOTHING: a reading we already have is skipped silently
-# (it hits the UNIQUE constraint readings_sensor_ts_unique), so repeats are harmless.
+# (it hits the UNIQUE index readings_sensor_time_idx on (sensor_id, timestamp)), so repeats are harmless.
 # CAST(... AS type[]) tells Postgres what the Python lists contain. We write CAST() rather than
 # ":name::type" because SQLAlchemy would misread the "::" after a parameter.
 INSERT_READINGS_SQL = text("""

@@ -1,0 +1,26 @@
+/* Alert list (components/AlertList.jsx). Severity colors come from the status tokens (never from the AQI colors). */
+.alert-list { flex: none; max-height: 40%; overflow-y: auto; padding: var(--space-2); border-bottom: 1px solid var(--border); }
+.alert-list__title { margin-bottom: var(--space-1); font-size: var(--text-sm); font-weight: 600; }
+.alert-list__count { font-weight: 400; color: var(--muted); }
+.alert-list__items { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+
+.alert-item { padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius); }
+.alert-item--selected { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+.alert-item__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-half); }
+.alert-item__status { margin-left: auto; font-size: var(--text-xs); color: var(--muted); }
+
+.alert-item__body {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin: var(--space-half) 0;
+  padding: var(--space-half); text-align: left; background: none; border: 0; border-radius: var(--radius);
+}
+button.alert-item__body { cursor: pointer; }
+button.alert-item__body:hover { background: var(--accent-soft); }
+.alert-item__sensor { font-weight: 600; }
+
+.alert-item__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
+.alert-item__time { font-size: var(--text-xs); color: var(--muted); }
+.alert-ack {
+  min-height: 32px; padding: 0 var(--space-2); cursor: pointer;
+  color: var(--accent-contrast); background: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius);
+}
+.alert-ack:disabled { cursor: progress; opacity: 0.7; }

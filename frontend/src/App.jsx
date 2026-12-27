@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAlerts } from './hooks/useAlerts.js'
 import { useLiveSensors } from './hooks/useLiveSensors.js'
 import { useNow } from './hooks/useNow.js'
 import StatusBar from './components/StatusBar.jsx'
@@ -6,33 +7,100 @@ import SummaryCards from './components/SummaryCards.jsx'
 import MapView from './components/MapView.jsx'
 import Legend from './components/Legend.jsx'
 import SensorPanel from './components/SensorPanel.jsx'
+import SensorList from './components/SensorList.jsx'
+import AlertList from './components/AlertList.jsx'
+import AppTabs from './components/AppTabs.jsx'
+import SimulationPanel from './components/SimulationPanel.jsx'
 
 export default function App() {
   // One live data source for the whole app: HTTP first, then the websocket (polling while it is down).
   const { sensors, status, lastUpdated, lastMessageAt, loading, error } = useLiveSensors()
-  const now = useNow(5000) // drives the stale check; re-evaluated every 5 s
+  const now = useNow(5000) // the server's clock; drives the stale check, re-evaluated every 5 s
+  const alertState = useAlerts() // open alerts, refreshed every 30 s
+  const activeAlerts = alertState.alerts ? alertState.alerts.filter((a) => a.status === 'active').length : null
   const [selectedId, setSelectedId] = useState(null)
   const selected = sensors?.find((s) => s.id === selectedId) ?? null
+  const sideRef = useRef(null)
+  const [tab, setTab] = useState('dashboard')
+  const [simulationOpened, setSimulationOpened] = useState(false) // the simulation panel is only built (and asks the API) once it was opened
+  const selectTab = useCallback((id) => {
+    setTab(id)
+    if (id === 'simulation') setSimulationOpened(true)
+  }, [])
+
+  // Closing the panel hands the focus back to the sensor's button in the list, so a keyboard user does not lose their place.
+  const closePanel = useCallback(() => {
+    if (selectedId != null) sideRef.current?.querySelector(`[data-sensor-id="${selectedId}"]`)?.focus()
+    setSelectedId(null)
+  }, [selectedId])
+
+  // A list button is a toggle (aria-pressed): pressing the selected sensor again clears the selection.
+  const toggleFromList = useCallback((id) => setSelectedId((current) => (current === id ? null : id)), [])
+
+  useEffect(() => {
+    if (selectedId == null) return
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) closePanel()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [selectedId, closePanel])
 
   return (
     <div className="app">
-      <StatusBar status={status} lastUpdated={lastUpdated} lastMessageAt={lastMessageAt} error={error} />
-      <div className="workspace">
-        <div className="main-col">
-          <SummaryCards sensors={sensors} now={now} loading={loading} />
-          <div className="map-wrap">
-            <MapView
-              sensors={sensors}
-              loading={loading}
-              error={error}
+      {tab === 'dashboard' && (
+        <a
+          className="skip-link"
+          href="#sensor-list"
+          onClick={(event) => {
+            event.preventDefault()
+            document.getElementById('sensor-list')?.focus()
+          }}
+        >
+          Skip to sensor list
+        </a>
+      )}
+      <StatusBar
+        status={status}
+        lastUpdated={lastUpdated}
+        lastMessageAt={lastMessageAt}
+        error={error}
+        tabs={<AppTabs active={tab} onChange={selectTab} />}
+      />
+      <div role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard" className="tabpanel" hidden={tab !== 'dashboard'}>
+        <div className="workspace">
+          <div className="main-col">
+            <SummaryCards sensors={sensors} now={now} loading={loading} alertCount={activeAlerts} />
+            <div className="map-wrap">
+              <MapView
+                sensors={sensors}
+                loading={loading}
+                error={error}
+                now={now}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+              />
+              <Legend />
+            </div>
+          </div>
+          <div className="side" ref={sideRef}>
+            <SensorPanel sensor={selected} now={now} onClose={closePanel} />
+            <AlertList
+              alerts={alertState.alerts}
+              error={alertState.error}
               now={now}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
+              selectedSensorId={selectedId}
+              onSelectSensor={setSelectedId}
+              onAcknowledge={alertState.acknowledge}
+              pendingIds={alertState.pendingIds}
+              ackError={alertState.ackError}
             />
-            <Legend />
+            <SensorList sensors={sensors} now={now} selectedId={selectedId} onSelect={toggleFromList} />
           </div>
         </div>
-        <SensorPanel sensor={selected} now={now} onClose={() => setSelectedId(null)} />
+      </div>
+      <div role="tabpanel" id="panel-simulation" aria-labelledby="tab-simulation" className="tabpanel" hidden={tab !== 'simulation'}>
+        {simulationOpened && <SimulationPanel />}
       </div>
     </div>
   )

@@ -12,8 +12,22 @@ services:
     command: postgres -c timezone=UTC -c log_timezone=UTC
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Runs once, only when the data volume is empty (first start).
-      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      # These run once, only when the data volume is empty (first start), in file-name order:
+      # init.sql (schema + seed), then zz_forecasts_alerts.sql (extra tables, IF NOT EXISTS).
+      # create_host_path: false = if a file is missing, compose stops with an error. Without it Docker
+      # silently creates an empty FOLDER with that name, and the database starts with no tables.
+      - type: bind
+        source: ./db/init/init.sql
+        target: /docker-entrypoint-initdb.d/init.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./db/init/zz_forecasts_alerts.sql
+        target: /docker-entrypoint-initdb.d/zz_forecasts_alerts.sql
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:                    # "healthy" = accepting connections; the services below wait for this
       test: ["CMD-SHELL", "pg_isready -U twin -d twin"]
       interval: 5s
@@ -84,6 +98,22 @@ services:
     depends_on:
       db: { condition: service_healthy }
       kafka: { condition: service_healthy }
+
+  jobs:                              # forecast, forecast alerts and anomaly alerts every JOBS_INTERVAL_S seconds (same image as the API)
+    build: ./backend
+    command: python -m app.jobs
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://twin:twin@db:5432/twin
+      KAFKA_BOOTSTRAP: kafka:19092
+      JOBS_INTERVAL_S: "300"             # seconds between runs
+      ANOMALY_JUMP_AQI: "150"            # JUMP: AQI changes by more than this between two readings in a row
+      ANOMALY_JUMP_WINDOW_MINUTES: "10"  # ...within the last this many minutes
+      ANOMALY_STUCK_MINUTES: "30"        # STUCK: the very same AQI in every reading of this many minutes
+      ANOMALY_STUCK_MIN_READINGS: "4"    # ...and at least this many readings
+      ANOMALY_SILENT_MINUTES: "5"        # SILENT: no reading for more than this many minutes
+    depends_on:
+      db: { condition: service_healthy }
 
   simulator:                         # live readings every 5 s
     build: ./simulator

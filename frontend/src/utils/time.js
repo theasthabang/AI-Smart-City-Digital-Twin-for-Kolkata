@@ -1,7 +1,24 @@
 const HOUR_MS = 60 * 60 * 1000
-const IST_OFFSET_MS = 5.5 * HOUR_MS // India has no daylight saving: always UTC+05:30
+const IST_OFFSET_MS = 5.5 * HOUR_MS
 
-// "just now", "12 seconds ago", "3 minutes ago", ...
+// Server clock: browser clock plus the offset learned from server_time
+let offsetMs = 0
+const listeners = new Set()
+
+export const serverNow = () => Date.now() + offsetMs
+
+export function syncClock(serverTime) {
+  const t = Date.parse(serverTime)
+  if (!Number.isFinite(t)) return
+  offsetMs = t - Date.now()
+  listeners.forEach((listener) => listener())
+}
+
+export function onClockChange(listener) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
 export function timeAgo(ms) {
   const s = Math.max(0, Math.round(ms / 1000))
   if (s < 2) return 'just now'
@@ -12,16 +29,12 @@ export function timeAgo(ms) {
   return `${h} hour${h === 1 ? '' : 's'} ago`
 }
 
-// Everything is stored and sent as UTC. We convert to IST only here, for display.
 export function formatIstTime(ms) {
   return new Date(ms).toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Kolkata',
+    hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata',
   })
 }
 
-// Chart x-axis ticks on whole IST hours (every `stepHours`), so labels read 04:00, 08:00, ...
 export function istTicks(minMs, maxMs, stepHours = 4) {
   const step = stepHours * HOUR_MS
   const ticks = []

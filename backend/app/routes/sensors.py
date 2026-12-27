@@ -3,8 +3,10 @@ from datetime import timezone
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import text
+from sqlalchemy.exc import DataError, IntegrityError
 
 from ..db import engine
+from ..readings_repo import insert_readings
 from ..schemas import ReadingsBulk
 
 router = APIRouter(tags=["sensors"])
@@ -83,14 +85,30 @@ def latest_readings():
 
 
 @router.get("/sensors/{sensor_id}/history")
-def sensor_history(sensor_id: int, hours: int = Query(24, ge=1, le=720)):
-    """Readings from the last `hours` hours for one sensor, oldest first (ready for a chart)."""
+def sensor_history(
+    sensor_id: int,
+    hours: int = Query(24, ge=1, le=720),
+    bucket_minutes: int = Query(5, ge=1, le=1440),
+):
+    """Last `hours` of readings for one sensor, averaged into `bucket_minutes` buckets, oldest first.
+
+    Why buckets: the simulator posts every 5 s (17,280 rows per sensor per day). Sending all of
+    them would be megabytes of JSON and thousands of chart points. 24 h in 5-min buckets = 288 points.
+    """
+    # date_bin(width, value, origin) snaps each timestamp down to the start of its bucket, counting
+    # from a fixed origin, so buckets line up the same way on every request. GROUP BY then averages
+    # each bucket. (The output column keeps the name `timestamp` so the frontend doesn't change.)
     sql = """
-        SELECT timestamp, aqi, pm25, temperature
+        SELECT date_bin(make_interval(mins => :bucket), timestamp,
+                        TIMESTAMPTZ '2000-01-01 00:00:00+00') AS timestamp,
+               round(avg(aqi)::numeric, 1)::float          AS aqi,
+               round(avg(pm25)::numeric, 1)::float         AS pm25,
+               round(avg(temperature)::numeric, 1)::float  AS temperature
         FROM readings
         WHERE sensor_id = :sensor_id
           AND timestamp >= now() - make_interval(hours => :hours)
-        ORDER BY timestamp
+        GROUP BY 1
+        ORDER BY 1
     """
     with engine.connect() as conn:
         exists = conn.execute(
@@ -99,15 +117,28 @@ def sensor_history(sensor_id: int, hours: int = Query(24, ge=1, le=720)):
         if exists is None:
             raise HTTPException(status_code=404, detail=f"sensor {sensor_id} not found")
 
-        rows = conn.execute(text(sql), {"sensor_id": sensor_id, "hours": hours}).mappings().all()
+        rows = conn.execute(
+            text(sql), {"sensor_id": sensor_id, "hours": hours, "bucket": bucket_minutes}
+        ).mappings().all()
 
     return [dict(r) for r in rows]
 
 
 @router.post("/readings/bulk", status_code=201)
 def create_readings_bulk(readings: ReadingsBulk):
-    """Insert many readings at once (the simulator uses this)."""
+    """Insert many readings at once. A reading that is already stored is skipped, not an error."""
     ids = sorted({r.sensor_id for r in readings})
+    rows = [
+        {
+            "sensor_id": r.sensor_id,
+            "aqi": r.aqi,
+            "pm25": r.pm25,
+            "temperature": r.temperature,
+            # Whatever offset the client sent (e.g. +05:30), store it as UTC.
+            "ts": r.timestamp.astimezone(timezone.utc) if r.timestamp else None,
+        }
+        for r in readings
+    ]
 
     # engine.begin() = one transaction: it commits at the end, or rolls back if we raise.
     with engine.begin() as conn:
@@ -122,24 +153,15 @@ def create_readings_bulk(readings: ReadingsBulk):
         if unknown:
             raise HTTPException(status_code=404, detail=f"unknown sensor_id(s): {unknown}")
 
-        # COALESCE(x, now()): use the client's timestamp if given, otherwise the DB's current time.
-        # CAST(... AS timestamptz) is how we say "this parameter is a timestamp" to Postgres.
-        sql = """
-            INSERT INTO readings (sensor_id, aqi, pm25, temperature, timestamp)
-            VALUES (:sensor_id, :aqi, :pm25, :temperature,
-                    COALESCE(CAST(:ts AS timestamptz), now()))
-        """
-        rows = [
-            {
-                "sensor_id": r.sensor_id,
-                "aqi": r.aqi,
-                "pm25": r.pm25,
-                "temperature": r.temperature,
-                # Whatever offset the client sent (e.g. +05:30), store it as UTC.
-                "ts": r.timestamp.astimezone(timezone.utc) if r.timestamp else None,
-            }
-            for r in readings
-        ]
-        conn.execute(text(sql), rows)  # a list of dicts = one INSERT per dict (executemany)
+        try:
+            inserted = insert_readings(conn, rows)  # shared with the Kafka consumer
+        except IntegrityError:
+            # The database refused the data: a sensor was deleted after our check above,
+            # or a CHECK constraint failed. Nothing is saved (the transaction rolls back).
+            raise HTTPException(status_code=409, detail="database rejected the readings; nothing was saved")
+        except DataError:
+            # ReadingIn already rejects every value we know the columns cannot hold. This is the safety net:
+            # a value that still slips through is the client's problem (422), not a server crash (500).
+            raise HTTPException(status_code=422, detail="a value is outside what the database can store; nothing was saved")
 
-    return {"inserted": len(rows)}
+    return {"inserted": inserted, "duplicates_ignored": len(rows) - inserted}

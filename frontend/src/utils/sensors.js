@@ -1,17 +1,19 @@
-import { getAqiCategory, STALE_COLOR } from './aqi.js'
+import { STALE_CATEGORY, formatAqi, getAqiCategory } from './aqi.js'
 
 export const STALE_AFTER_MS = 2 * 60 * 1000 // older than 2 minutes = stale
 
 // A sensor is stale if it has never reported, or its newest reading is too old.
+// `now` must come from useNow() / serverNow() (the server's clock), never straight from Date.now().
 export function isStale(sensor, now) {
   if (sensor.aqi == null || !sensor.timestamp) return true
   return now - Date.parse(sensor.timestamp) > STALE_AFTER_MS
 }
 
-// One place that decides label + color for a sensor (grey if stale, else its AQI band).
+// One place that decides everything a sensor looks like: { stale, id, label, color, tint, textColor, advice, display }.
+// `display` is the text for markers and lists: the rounded AQI ("500+" above 500), or "--" for a stale sensor.
 export function getSensorStatus(sensor, now) {
-  if (isStale(sensor, now)) return { stale: true, label: 'No recent data', color: STALE_COLOR }
-  return { stale: false, ...getAqiCategory(sensor.aqi) }
+  if (isStale(sensor, now)) return { stale: true, ...STALE_CATEGORY, display: '--' }
+  return { stale: false, ...getAqiCategory(sensor.aqi), display: formatAqi(sensor.aqi) }
 }
 
 // Numbers for the summary cards. Stale sensors are left out: they don't describe the city right now.

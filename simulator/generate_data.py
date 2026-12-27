@@ -1,12 +1,23 @@
 """Sensor simulator for the Kolkata digital twin.
 
-  python generate_data.py --plot [--sensor-id 3]   # draw one simulated day (no API needed)
-  python generate_data.py --backfill 48            # post 48 h of history, then exit
-  python generate_data.py                          # live mode: post a reading per sensor every 5 s
+  python generate_data.py                           # live: one reading per sensor every 5 s -> Kafka
+  python generate_data.py --interval 2              # live, every 2 s
+  python generate_data.py --sink http               # live, but through POST /readings/bulk (no Kafka)
+  python generate_data.py --backfill 48             # 48 h of history, then exit
+  python generate_data.py --backfill 48 --sink http # the same without Kafka (only the API is needed)
+  python generate_data.py --plot [--sensor-id 3]    # draw one simulated day (needs no API and no Kafka)
+
+--sink kafka (default): simulator -> Kafka -> consumer -> database, and Kafka -> WebSocket -> browser.
+--sink http:            simulator -> API -> database. The WebSocket sees nothing, because it listens to Kafka.
+
+Every reading is one JSON object: sensor_id, aqi, pm25, temperature and a UTC ISO timestamp.
+The Kafka message key is the sensor id, so one sensor's readings stay in order.
 """
 import argparse
 import itertools
+import json
 import math
+import os
 import random
 import sys
 import time
@@ -18,9 +29,11 @@ import requests
 IST = timezone(timedelta(hours=5, minutes=30))
 
 # ---- Tunable knobs ---------------------------------------------------------
-BATCH_SIZE = 500             # readings per POST when backfilling
-BACKFILL_STEP_MINUTES = 10   # one reading per sensor every 10 min in backfilled history
+BATCH_SIZE = 500             # readings per send when backfilling (the API accepts at most 1000 per POST)
+BACKFILL_STEP_MINUTES = 10   # one reading per sensor every 10 min in backfilled history, on a fixed UTC grid
 LIVE_INTERVAL_SECONDS = 5
+DEFAULT_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "localhost:9092")
+DEFAULT_TOPIC = os.getenv("KAFKA_TOPIC", "sensor.readings")  # same default as the backend
 
 DRIFT_STD = 0.08             # slow wandering: about +/-8% of the baseline
 DRIFT_TAU_H = 3.0            # ...and it forgets old wandering over ~3 hours
@@ -100,7 +113,7 @@ class SensorModel:
         }
 
 
-# ---- Modes -----------------------------------------------------------------
+# ---- Plot and API helpers --------------------------------------------------
 
 def plot_day(sensor_id: int):
     import matplotlib.pyplot as plt  # imported here so live/backfill don't need matplotlib
@@ -130,54 +143,128 @@ def get_sensor_ids(api_url: str) -> list[int]:
     return [f["id"] for f in r.json()["features"]]
 
 
-def post_bulk(api_url: str, readings: list[dict]):
-    r = requests.post(f"{api_url}/readings/bulk", json=readings, timeout=60)
-    r.raise_for_status()
+# ---- Sinks: where the readings go. Both have send(readings) -> number of readings that FAILED ----
+
+class HttpSink:
+    """POST /readings/bulk. The API ignores a reading it already has, so repeats are harmless."""
+
+    def __init__(self, api_url: str):
+        self.api_url = api_url
+
+    def describe(self) -> str:
+        return f"{self.api_url}/readings/bulk"
+
+    def send(self, readings: list[dict]) -> int:
+        failed = 0
+        for i in range(0, len(readings), BATCH_SIZE):
+            chunk = readings[i:i + BATCH_SIZE]
+            try:
+                r = requests.post(f"{self.api_url}/readings/bulk", json=chunk, timeout=60)
+                r.raise_for_status()
+            except requests.RequestException as e:
+                failed += len(chunk)
+                print(f"POST failed: {e}")
+        return failed
+
+    def close(self):
+        pass
 
 
-def backfill(api_url: str, sensor_ids: list[int], hours: int):
+class KafkaSink:
+    """Publishes to the Kafka topic. Key = sensor id, value = the reading as JSON."""
+
+    def __init__(self, bootstrap: str, topic: str):
+        from confluent_kafka import Producer  # imported here so --plot and --sink http don't need it
+
+        self.bootstrap, self.topic = bootstrap, topic
+        self.producer = Producer({"bootstrap.servers": bootstrap, "acks": "all", "message.timeout.ms": 10_000})
+        self.failed = 0
+
+    def describe(self) -> str:
+        return f"Kafka {self.bootstrap}, topic {self.topic}"
+
+    def _on_delivery(self, err, _msg):
+        if err is not None:
+            self.failed += 1
+
+    def send(self, readings: list[dict]) -> int:
+        self.failed = 0
+        for r in readings:
+            try:
+                self.producer.produce(
+                    self.topic, key=str(r["sensor_id"]), value=json.dumps(r).encode(), on_delivery=self._on_delivery
+                )
+            except BufferError:  # the local queue is full (Kafka is slow or down)
+                self.failed += 1
+        self.producer.flush(10)  # wait for the broker's answer for every message
+        return self.failed
+
+    def close(self):
+        self.producer.flush(5)
+
+
+def make_sink(args):
+    if args.sink == "http":
+        return HttpSink(args.api_url)
+    try:
+        return KafkaSink(args.bootstrap, args.topic)
+    except ImportError as e:
+        sys.exit(f"Can't load confluent-kafka ({e}).\nRun the simulator in Docker, or use --sink http.")
+
+
+# ---- Modes -----------------------------------------------------------------
+
+def backfill(sensor_ids: list[int], sink, hours: int):
     models = [SensorModel(i) for i in sensor_ids]
-    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
-    step = timedelta(minutes=BACKFILL_STEP_MINUTES)
-    n_steps = int(timedelta(hours=hours) / step)
+    # Snap the end to a fixed 10-minute grid in UTC (..., 10:00, 10:10, 10:20, ...). A second run then makes the SAME
+    # timestamps wherever it overlaps the first, and the database skips them, instead of storing readings a few seconds apart.
+    step_s = BACKFILL_STEP_MINUTES * 60
+    end = datetime.fromtimestamp(int(time.time()) // step_s * step_s, tz=timezone.utc)
+    step = timedelta(seconds=step_s)
+    n_steps = hours * 60 // BACKFILL_STEP_MINUTES
+    start = end - n_steps * step
 
     def all_readings():
         # Walk forward in time; every sensor gets a reading at each step.
         for k in range(n_steps + 1):
-            ts = now - timedelta(hours=hours) + k * step
+            ts = start + k * step
             for m in models:
-                yield {**m.step(ts), "timestamp": ts.isoformat()}  # explicit UTC timestamp
+                yield {**m.step(ts), "timestamp": ts.isoformat()}  # UTC ISO timestamp
 
-    total = 0
+    total = failed = 0
     stream = all_readings()
     while batch := list(itertools.islice(stream, BATCH_SIZE)):
-        post_bulk(api_url, batch)
+        failed += sink.send(batch)
         total += len(batch)
-        print(f"posted {total} readings", end="\r", flush=True)
-    print(f"\nDone: {total} readings for {len(models)} sensors over the last {hours} h.")
+        print(f"sent {total} readings", end="\r", flush=True)
+    sink.close()
+    print(f"\nDone: {total} readings for {len(models)} sensors, {start:%Y-%m-%d %H:%M} to {end:%Y-%m-%d %H:%M} UTC.")
+    if failed:
+        sys.exit(f"{failed} readings failed to send.")
 
 
-def live(api_url: str, sensor_ids: list[int]):
+def live(sensor_ids: list[int], sink, interval: float):
     models = [SensorModel(i) for i in sensor_ids]
-    print(f"Live mode: {len(models)} sensors, one reading each every {LIVE_INTERVAL_SECONDS}s. Ctrl+C to stop.")
+    print(f"Live mode: {len(models)} sensors, one reading each every {interval:g} s -> {sink.describe()}. Ctrl+C to stop.")
     while True:
+        started = time.monotonic()
         now = datetime.now(timezone.utc)
-        # No "timestamp" field: the API stamps each reading with the DB's now() (UTC).
-        readings = [m.step(now) for m in models]
-        try:
-            post_bulk(api_url, readings)
-            print(f"{now.astimezone(IST):%H:%M:%S} IST  posted {len(readings)} readings")
-        except requests.RequestException as e:
-            print(f"post failed ({e}); will retry")
-        time.sleep(LIVE_INTERVAL_SECONDS)
+        readings = [{**m.step(now), "timestamp": now.isoformat()} for m in models]  # UTC ISO timestamp
+        failed = sink.send(readings)
+        print(f"{now.astimezone(IST):%H:%M:%S} IST  sent {len(readings) - failed} readings" + (f", {failed} FAILED" if failed else ""))
+        time.sleep(max(0.0, interval - (time.monotonic() - started)))  # keep the rhythm even when a send was slow
 
 
 def main():
     p = argparse.ArgumentParser(description="Kolkata sensor data simulator")
     p.add_argument("--plot", action="store_true", help="plot one simulated day for one sensor")
     p.add_argument("--sensor-id", type=int, default=1, help="sensor to plot (default 1)")
-    p.add_argument("--backfill", type=int, metavar="HOURS", help="post HOURS of history, then exit")
-    p.add_argument("--api-url", default="http://localhost:8000", help="backend base URL")
+    p.add_argument("--backfill", type=int, metavar="HOURS", help="send HOURS of history, then exit")
+    p.add_argument("--sink", choices=["kafka", "http"], default="kafka", help="where readings go (default kafka)")
+    p.add_argument("--bootstrap", default=DEFAULT_BOOTSTRAP, metavar="HOST:PORT", help="Kafka address (default localhost:9092)")
+    p.add_argument("--topic", default=DEFAULT_TOPIC, help="Kafka topic (default sensor.readings)")
+    p.add_argument("--api-url", default="http://localhost:8000", help="backend base URL (sensor ids come from here)")
+    p.add_argument("--interval", type=float, default=LIVE_INTERVAL_SECONDS, help="seconds between live readings (default 5)")
     args = p.parse_args()
 
     if args.plot:
@@ -185,23 +272,26 @@ def main():
         return
     if args.backfill is not None and args.backfill < 1:
         p.error("--backfill HOURS must be at least 1")
+    if args.interval <= 0:
+        p.error("--interval must be more than 0")
 
     try:
         ids = get_sensor_ids(args.api_url)
     except requests.RequestException as e:
-        sys.exit(f"Can't reach the API at {args.api_url}: {e}\nIs uvicorn running?")
+        sys.exit(f"Can't reach the API at {args.api_url}: {e}\nIs the api container (or uvicorn) running?")
     if not ids:
-        sys.exit("The API has no sensors. Did db/init.sql run?")
+        sys.exit("The API has no sensors. Did db/init/init.sql run?")
 
+    sink = make_sink(args)
     try:
         if args.backfill:
-            backfill(args.api_url, ids, args.backfill)
+            backfill(ids, sink, args.backfill)
         else:
-            live(args.api_url, ids)
+            live(ids, sink, args.interval)
     except KeyboardInterrupt:
         print("\nStopped.")
-    except requests.RequestException as e:
-        sys.exit(f"\nAPI error: {e}")
+    finally:
+        sink.close()
 
 
 if __name__ == "__main__":

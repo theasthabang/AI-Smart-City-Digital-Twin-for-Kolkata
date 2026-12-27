@@ -1,8 +1,9 @@
-import { getAqiCategory } from '../utils/aqi.js'
+import { formatAqi, getAqiCategory } from '../utils/aqi.js'
 import { summarize } from '../utils/sensors.js'
 import { Card, Stat } from './ui'
 
-export default function SummaryCards({ sensors, now, loading = false }) {
+// alertCount: number of ACTIVE alerts (not yet acknowledged), or null while it is unknown (loading, or the alerts API failed)
+export default function SummaryCards({ sensors, now, loading = false, alertCount = null }) {
   const s = sensors ? summarize(sensors, now) : null
   const hasLive = s !== null && s.live > 0
   const avgCategory = hasLive ? getAqiCategory(s.avg) : null
@@ -14,7 +15,7 @@ export default function SummaryCards({ sensors, now, loading = false }) {
         <Stat
           label="City average AQI"
           loading={waiting}
-          value={hasLive ? s.avg : '—'}
+          value={hasLive ? formatAqi(s.avg) : '—'}
           hint={
             hasLive ? (
               <>
@@ -33,7 +34,7 @@ export default function SummaryCards({ sensors, now, loading = false }) {
           size="md"
           loading={waiting}
           value={hasLive ? s.worst.name : '—'}
-          hint={hasLive ? `AQI ${Math.round(s.worst.aqi)}` : 'No live data'}
+          hint={hasLive ? `AQI ${formatAqi(s.worst.aqi)}` : 'No live data'}
         />
       </Card>
       <Card>
@@ -42,6 +43,13 @@ export default function SummaryCards({ sensors, now, loading = false }) {
           loading={waiting}
           value={hasLive ? s.above200 : '—'}
           hint={hasLive ? `of ${s.live} live sensors` : 'No live data'}
+        />
+      </Card>
+      <Card>
+        <Stat
+          label="Active alerts"
+          value={alertCount ?? '—'}
+          hint={alertCount === null ? 'Not available' : alertCount === 0 ? 'Nothing waiting' : 'not yet acknowledged'}
         />
       </Card>
     </section>
