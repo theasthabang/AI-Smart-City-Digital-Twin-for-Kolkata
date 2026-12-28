@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import text
 
+from . import weather
 from .forecast import ForecastPoint
 from .logs import fields
 
@@ -35,6 +36,18 @@ def _sensor_id(db_engine, predict, station: str) -> int:
             {"n": name, "t": TYPE, "lng": place["longitude"], "lat": place["latitude"]}).scalar_one()
 
 
+def _temperatures(db_engine, sensor_id) -> dict:
+    """{hour: degrees C} at the station. Empty if Open-Meteo cannot be reached."""
+    with db_engine.begin() as conn:
+        lat, lng = conn.execute(text("SELECT ST_Y(location::geometry), ST_X(location::geometry) "
+                                     "FROM sensors WHERE id = :i"), {"i": sensor_id}).one()
+    try:
+        return weather.hourly_temperature(lat, lng)
+    except Exception as e:  # temperature is extra: air quality must still be stored
+        log.warning("temperature_failed", extra=fields(sensor_id=sensor_id, error=f"{type(e).__name__}: {e}"))
+        return {}
+
+
 def _update_station(db_engine, predict, station, number, model, meta, now):
     """Returns (sensor_id, forecast points). The network calls happen outside any transaction."""
     sensor_id = _sensor_id(db_engine, predict, station)
@@ -42,11 +55,16 @@ def _update_station(db_engine, predict, station, number, model, meta, now):
     if frame.empty:
         return sensor_id, []
     series = predict.to_series(frame).dropna().asfreq("h")
-    rows = [{"s": sensor_id, "a": predict.aqi(v), "p": float(v), "t": t.to_pydatetime()}
+    temps = _temperatures(db_engine, sensor_id)
+    rows = [{"s": sensor_id, "a": predict.aqi(v), "p": float(v), "t": t.to_pydatetime(),
+             "temp": temps.get(t.to_pydatetime().replace(minute=0, second=0, microsecond=0))}
             for t, v in series.dropna().items()]
     with db_engine.begin() as conn:
-        conn.execute(text("INSERT INTO readings (sensor_id, aqi, pm25, timestamp) "
-                          "VALUES (:s, :a, :p, :t) ON CONFLICT DO NOTHING"), rows)
+        # a reading stored earlier without a temperature gets it now
+        conn.execute(text("INSERT INTO readings (sensor_id, aqi, pm25, temperature, timestamp) "
+                          "VALUES (:s, :a, :p, :temp, :t) "
+                          "ON CONFLICT (sensor_id, timestamp) DO UPDATE SET temperature = EXCLUDED.temperature "
+                          "WHERE readings.temperature IS NULL AND EXCLUDED.temperature IS NOT NULL"), rows)
     age = (now - series.index[-1].to_pydatetime()).total_seconds() / 3600
     if age > predict.MAX_AGE_HOURS or series.tail(48).count() < predict.MIN_HOURS:
         return sensor_id, []  # too old or too patchy: the baseline is used instead

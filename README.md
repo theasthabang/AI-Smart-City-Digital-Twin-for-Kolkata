@@ -229,6 +229,7 @@ Details: [docs/simulation.md](docs/simulation.md).
 - Map data: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
 - Map tiles: [CARTO](https://carto.com/attributions)
 - AQI categories: Central Pollution Control Board, India
+- Temperature for real stations: [Open-Meteo](https://open-meteo.com/) weather-model estimate (CC BY 4.0)
 
 ## Project layout
 

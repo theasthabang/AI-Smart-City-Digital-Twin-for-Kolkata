@@ -51,7 +51,7 @@ export default function SensorPanel({ sensor, now, onClose }) {
           <Stat label="PM2.5" size="xl" value={fmt(sensor.pm25)} hint="µg/m³" />
         </div>
         <div className="metric">
-          <Stat label="Temperature" size="xl" value={fmt(sensor.temperature)} hint="°C" />
+          <Stat label="Temperature" size="xl" value={fmt(sensor.temperature)} hint={sensor.type === 'air_quality_real' ? '°C, estimate' : '°C'} />
         </div>
       </div>
 
@@ -61,7 +61,13 @@ export default function SensorPanel({ sensor, now, onClose }) {
 
       <p className="note">
         {sensor.timestamp ? `Last reading ${timeAgo(now - Date.parse(sensor.timestamp))}.` : 'No readings yet.'}
-        {status.stale && sensor.timestamp && ' It is over 2 minutes old, so this sensor is shown in grey.'}
+        {status.stale && sensor.timestamp && ' It is too old, so this sensor is shown in grey.'}
+        {sensor.type === 'air_quality_real' && (
+          <>
+            {' '}Temperature is a weather-model estimate from{' '}
+            <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>.
+          </>
+        )}
       </p>
 
       <h3 className="panel__section">AQI, last 24 hours and forecast (IST)</h3>
