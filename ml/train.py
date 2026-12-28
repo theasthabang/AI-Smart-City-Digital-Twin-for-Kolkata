@@ -1,57 +1,70 @@
+import json
 from pathlib import Path
 
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
+from features import FEATURES, make_rows, to_series
+
 HERE = Path(__file__).parent
-TEST_START = pd.Timestamp("2026-10-01", tz="UTC")
+VALID_START = pd.Timestamp("2026-09-01", tz="UTC")  # used to choose the version
+TEST_START = pd.Timestamp("2026-10-01", tz="UTC")   # used only for the final report
+PARAMS = {"objective": "mae", "learning_rate": 0.03, "num_leaves": 31,
+          "min_data_in_leaf": 200, "verbosity": -1}
 
 
-def load(path):
-    raw = pd.read_csv(path, parse_dates=["time_utc"])
-    return raw.groupby(raw["time_utc"].dt.floor("h"))["pm25"].mean().asfreq("h")  # gaps stay empty
+def fit(rows, mode):
+    label = rows["target"] - rows["now"] if mode == "change" else rows["target"]
+    data = lgb.Dataset(rows[FEATURES], label=label, categorical_feature=["station"])
+    return lgb.train(PARAMS, data, num_boost_round=600)
 
 
-def make_rows(series, station):
-    past = pd.DataFrame({"now": series, "lag1": series.shift(1), "lag2": series.shift(2),
-                         "lag24": series.shift(24),
-                         "mean6": series.rolling(6, min_periods=3).mean(),
-                         "mean24": series.rolling(24, min_periods=12).mean()})
-    for horizon in range(1, 25):
-        rows = past.copy()
-        target_time = rows.index + pd.Timedelta(hours=horizon)
-        ist = target_time.tz_convert("Asia/Kolkata")
-        rows["station"], rows["horizon"] = station, horizon
-        rows["yesterday"] = series.shift(24 - horizon)  # same clock hour, a day before the target
-        rows["hour"], rows["weekday"], rows["month"] = ist.hour, ist.day_of_week, ist.month
-        rows["target_time"], rows["target"] = target_time, series.shift(-horizon)
-        yield rows.dropna(subset=["now", "target"])
+def predict(model, rows, mode):
+    out = model.predict(rows[FEATURES])
+    if mode == "change":
+        out = out + rows["now"].to_numpy()
+    return np.clip(out, 0, None)
+
+
+def mae(predicted, rows):
+    return np.abs(np.asarray(predicted) - rows["target"].to_numpy()).mean()
 
 
 paths = sorted((HERE / "data").glob("*.csv"))
-df = pd.concat([r for i, p in enumerate(paths) for r in make_rows(load(p), i)], ignore_index=True)
-features = [c for c in df.columns if c not in ("target", "target_time")]
-train = df[df["target_time"] < TEST_START]
+df = pd.concat([make_rows(to_series(pd.read_csv(p)), i) for i, p in enumerate(paths)], ignore_index=True)
+df = df.dropna(subset=["now", "target"])
+
+# 1. choose the version on September
+early = df[df["target_time"] < VALID_START]
+valid = df[(df["target_time"] >= VALID_START) & (df["target_time"] < TEST_START)]
+scores, errors = {}, {}
+for mode in ("level", "change"):
+    print(f"checking '{mode}' version...")
+    predicted = predict(fit(early, mode), valid, mode)
+    scores[mode] = mae(predicted, valid)
+    errors[mode] = pd.Series(valid["target"].to_numpy() - predicted, index=valid["horizon"].to_numpy())
+best = min(scores, key=scores.get)
+
+# 2. retrain on everything before the test period, then test once
+model = fit(df[df["target_time"] < TEST_START], best)
 test = df[df["target_time"] >= TEST_START].dropna(subset=["yesterday", "mean24"])
-
-params = {"objective": "mae", "learning_rate": 0.03, "num_leaves": 31,
-          "min_data_in_leaf": 200, "verbosity": -1}
-data = lgb.Dataset(train[features], label=train["target"], categorical_feature=["station"])
-print("training...")
-model = lgb.train(params, data, num_boost_round=600)
-
 predictions = {"Same as now": test["now"], "Same hour yesterday": test["yesterday"],
-               "Last 24 h average": test["mean24"], "LightGBM": model.predict(test[features])}
+               "Last 24 h average": test["mean24"], "LightGBM": predict(model, test, best)}
 
-lines = [f"train rows: {len(train):,}   test rows: {len(test):,}",
-         f"{'PM2.5 (ug/m3)':22}{'MAE':>8}{'RMSE':>8}" + "".join(f"{f'MAE {h}h':>9}" for h in (1, 6, 12, 24))]
+lines = [f"September MAE: level {scores['level']:.2f}, change {scores['change']:.2f} -> using '{best}'",
+         f"{'PM2.5 test (ug/m3)':22}{'MAE':>8}{'RMSE':>8}" + "".join(f"{f'MAE {h}h':>9}" for h in (1, 6, 12, 24))]
 for name, predicted in predictions.items():
     error = np.asarray(predicted) - test["target"].to_numpy()
-    by_horizon = "".join(f"{np.abs(error[test['horizon'] == h]).mean():>9.1f}" for h in (1, 6, 12, 24))
-    lines.append(f"{name:22}{np.abs(error).mean():>8.1f}{np.sqrt((error ** 2).mean()):>8.1f}{by_horizon}")
-
+    by_h = "".join(f"{np.abs(error[test['horizon'] == h]).mean():>9.1f}" for h in (1, 6, 12, 24))
+    lines.append(f"{name:22}{np.abs(error).mean():>8.1f}{np.sqrt((error ** 2).mean()):>8.1f}{by_h}")
 report = "\n".join(lines)
 print(report)
 (HERE / "results.txt").write_text(report, encoding="utf-8")
+
+# 3. save what predict.py needs (the range comes from September errors)
+band = errors[best].groupby(level=0).quantile([0.1, 0.9]).unstack()
 model.save_model(str(HERE / "model.txt"))
+meta = {"mode": best, "stations": [p.stem for p in paths],
+        "low": band[0.1].tolist(), "high": band[0.9].tolist()}
+(HERE / "model_meta.json").write_text(json.dumps(meta), encoding="utf-8")
