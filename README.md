@@ -1,33 +1,52 @@
 # Kolkata City Twin
 
-A live air-quality dashboard for Kolkata. 20 sensors send a reading every few seconds; the readings travel through
-Kafka into a PostGIS database, and a React dashboard shows them on a map, in a sensor list and in a chart of the last 24 hours
-with a simple forecast of the next 24. A background job raises alerts for predicted high AQI and for unusual readings.
-A second tab, **Simulation**, estimates how signal timing at one junction changes waiting times, from assumed traffic.
+**AI Smart City Digital Twin of Kolkata** · B.Tech final-year project, Computer Science and Engineering, Techno India University
 
-**The sensor data is simulated** (`simulator/generate_data.py`), not measured. See [docs/known-limits.md](docs/known-limits.md).
+A live copy of the city on a screen: it shows air quality at 20 places, forecasts the next 24 hours, raises alerts and lets you try a traffic-signal change safely.
+
+## Problem
+
+Air and traffic data usually sit in separate places, show only the current value, and give no safe way to test a decision. Kolkata needs one view that shows what is happening, what is likely next and what a change might do.
+
+**Objectives:** monitor on one map, ingest readings reliably, forecast 24 hours ahead, flag unusual readings, try signal timings, and keep the design modular.
+
+## What is built
+
+| Part | Status |
+|---|---|
+| Live map, sensor list, 24-hour chart, alerts | Working |
+| Kafka pipeline with dead-letter topic, PostGIS storage | Working |
+| Seasonal forecast, forecast alerts, jump / stuck / silent rules | Working |
+| Signal timing what-if | Working (not calibrated) |
+| LightGBM model trained on real data (`ml/`) | Trained; **not yet shown on the dashboard** |
+| Login and roles, spatial outlier rule, vehicle counting, hosting, CI | Not built |
+
+**The dashboard's sensor readings are simulated.** Only the model in `ml/` uses real data.
 
 ## Architecture
 
 ```
-simulator --publish--> Kafka topic sensor.readings
-                          |
-                          |-- consumer (group db-writer) ----> PostGIS (sensors, readings) --> API, HTTP ----+
-                          |       '-- bad messages ----------> Kafka topic sensor.readings.dlq             |
-                          |                                                                                  v
-                          '-- API (group ws-broadcaster) --> WebSocket /ws/readings ----------------> React dashboard
+simulator --> Kafka --+--> consumer --> PostGIS <--> jobs (forecast + alerts, every 5 min)
+                      |       '--> dead-letter topic      |
+                      |                                   v
+                      '--> WebSocket -------------> FastAPI --> React dashboard
 
-jobs (every 5 minutes): reads PostGIS --> writes forecasts and alerts to PostGIS --> API, HTTP --> React dashboard
+OpenAQ (real PM2.5) --> ml/train.py --> ml/model.txt --> ml/predict.py --> ml/forecast.json
+                                                          (not yet connected to PostGIS)
 ```
 
-- **simulator**: makes plausible readings for every sensor (daily rush-hour pattern plus noise and random spikes).
-- **Kafka** (single node, KRaft): the conveyor belt between the simulator and everything else.
-- **consumer**: validates each message and writes it to PostGIS. A bad message goes to the dead-letter topic instead of stopping the stream. A reading that arrives twice is stored once.
-- **API** (FastAPI): serves sensors, readings, forecasts and alerts over HTTP, and pushes new readings to browsers over a WebSocket.
-- **jobs**: every `JOBS_INTERVAL_S` seconds (default 300) makes a 24-hour forecast for every sensor, raises alerts when the forecast peak is above 200, and checks the readings for jumps, flat lines and silence.
-- **dashboard** (React + Vite + Leaflet): live map with the AQI number on every marker, a sensor list you can use with the keyboard, summary cards, a status badge (Live / Reconnecting / Offline) and a 24-hour chart per sensor with the forecast as a dashed line, and an Alerts list where an alert can be acknowledged.
+**Stack:** React, Vite, Leaflet, Recharts · FastAPI · Apache Kafka (KRaft) · PostgreSQL 16 + PostGIS · LightGBM · Docker Compose
 
-Every message and the `/sensors/latest` response carry the server's clock (`server_time`), so a wrong clock on the viewer's computer does not change which sensors count as stale (no reading for over 2 minutes).
+## Database
+
+| Table | Holds | Linked by |
+|---|---|---|
+| `sensors` | name, type, location (longitude, latitude) | - |
+| `readings` | aqi, pm25, temperature, time | `sensor_id` -> `sensors.id` |
+| `forecasts` | made_at, target_time, prediction and band, method | `sensor_id` -> `sensors.id` |
+| `alerts` | type, severity, message, status | `sensor_id` -> `sensors.id` (empty = all sensors) |
+
+One reading per sensor per instant, and one open alert per problem.
 
 ## Run with Docker
 
@@ -88,6 +107,22 @@ npm run dev
 | PostGIS (user, password and database are all `twin`; development only) | 127.0.0.1:5432 |
 | Kafka (from your machine) | 127.0.0.1:9092 |
 
+## URLs
+
+| What | URL |
+|---|---|
+| Dashboard | http://localhost:5173 |
+| API | http://localhost:8000 |
+| API docs (try the endpoints) | http://localhost:8000/docs |
+| Health check | http://localhost:8000/health |
+| Latest reading per sensor | http://localhost:8000/sensors/latest |
+| Forecast of sensor 1 | http://localhost:8000/sensors/1/forecast |
+| Open alerts | http://localhost:8000/alerts?status=active&status=acknowledged |
+| Simulation (POST, see below) | http://localhost:8000/simulate |
+| WebSocket | ws://localhost:8000/ws/readings |
+| PostGIS (user, password and database are all `twin`; development only) | 127.0.0.1:5432 |
+| Kafka (from your machine) | 127.0.0.1:9092 |
+
 ## Environment variables
 
 Names only. All have defaults that match `docker-compose.yml`.
@@ -99,27 +134,39 @@ Names only. All have defaults that match `docker-compose.yml`.
 | Simulator | `KAFKA_BOOTSTRAP`, `KAFKA_TOPIC` (or the `--bootstrap` and `--topic` options) |
 | Frontend (`frontend/.env`, see `frontend/.env.example`) | `VITE_API_URL`, `VITE_WS_URL`, `VITE_CARTO_KEY` |
 
-## Run the tests
+## Forecast model (`ml/`)
 
-Backend. The database and Kafka must be running (`docker compose up -d`). From `backend/` with the virtual environment active:
-
-```
-python -m pip install -r requirements-dev.txt
-python -m pytest -q
-```
-
-If Windows blocks a compiled package, run the same tests in Docker:
+Needs Python with `lightgbm`, `pandas` and `numpy`, and a free OpenAQ key in a `.env` file at the project root:
 
 ```
-docker compose run --rm tests
+OPENAQ_API_KEY=your-key-here
 ```
 
-Frontend:
+```
+python ml/download_data.py   # hourly PM2.5 for 7 Kolkata stations, into ml/data/
+python ml/train.py           # trains, evaluates, writes model.txt and results.txt
+python ml/predict.py         # next 24 hours, into ml/forecast.json
+```
 
-```
-cd frontend
-npm test
-```
+Test period from 1 October 2026 (PM2.5, lower is better):
+
+| Method | MAE | RMSE |
+|---|---|---|
+| Same as now | 15.0 | 25.0 |
+| Same hour yesterday | 14.6 | 21.7 |
+| Last 24 h average | 15.0 | 21.8 |
+| **LightGBM** | **12.1** | **18.3** |
+
+At 1 hour ahead, "same as now" is still better (4.1 against 5.9).
+
+## Tests
+
+| Tests | Run with | Last result |
+|---|---|---|
+| Backend: rules, forecast, alerts, jobs, API, consumer, simulation | `docker compose run --rm tests` | 148 passed (28 Dec 2026) |
+| Frontend | `cd frontend` then `npm test` | 83 passed (28 Dec 2026) |
+
+Failure tests (stopping the consumer or database, sending bad messages) are in [docs/failure-tests.md](docs/failure-tests.md).
 
 ## AQI categories
 
@@ -136,47 +183,64 @@ The dashboard uses India's National AQI (CPCB), on a 0 to 500 scale. All colors 
 
 A value above 500 is shown as "500+" and counted as Severe. A sensor with no reading for over 2 minutes is shown in grey with "--" and a "Stale" label.
 
-## Forecast, alerts and anomaly checks
+## Forecast and alerts on the dashboard
 
-- **Forecast:** for each sensor, the usual AQI of each hour of the day over the last 7 days, with the newest reading blended in for the first 6 hours, and a band of one standard deviation.
-  It is a **baseline** (`seasonal_baseline`), not a trained model, and with simulator data it mostly rediscovers the simulator's own daily pattern. A sensor with less than 6 hours of history gets none.
-- **Forecast alerts:** a warning (peak 201 to 300) or critical alert (above 300) when the predicted peak of the next 24 hours is above 200. It is an estimate.
-- **Anomaly alerts:** JUMP, STUCK and SILENT checks. They say "Unusual reading, please check". If most sensors are silent, one alert about the pipeline is created instead.
-- **Acknowledge:** marks an alert as seen. There is no login yet, so anyone who can reach the API can acknowledge.
+- **Forecast (`seasonal_baseline`):** usual AQI of each hour over the last 7 days, newest reading blended into the first 6 hours.
+- **Forecast alert:** warning when the predicted peak is above 200, critical above 300.
+- **Anomaly alert:** JUMP, STUCK or SILENT, worded "Unusual reading, please check".
 
-To see a forecast right after the first start, load some history (a sensor needs at least 6 hours):
+To fill the charts on first start:
 
 ```
 docker compose run --rm simulator python generate_data.py --backfill 48 --sink http --api-url http://api:8000
 docker compose exec jobs python -m app.jobs --once
 ```
 
-How it works, how to trigger each anomaly, and the limits: [docs/forecast.md](docs/forecast.md).
+Details: [docs/forecast.md](docs/forecast.md).
 
-## What-if simulation (estimate)
+## What-if simulation
 
-The **Simulation** tab answers: "if the main road gets more or less green at one junction, how do the waits change?"
-It is a **simplified textbook model** (Webster, 1958) for one junction with two roads and a fixed cycle. Every result is an **estimate**:
-it is **not calibrated against real traffic**, and the arrival rates are **assumptions** you type in or pick from a preset, because the vehicle-counting module is not built.
-It needs no database and no new environment variable.
+A simplified Webster (1958) model of one junction with two roads. Arrival rates are typed-in assumptions. Every result is an estimate.
 
 ```
 Invoke-RestMethod -Method Post -Uri http://localhost:8000/simulate -ContentType 'application/json' -Body '{"main_green_s": 45}'
 ```
 
-The model, a worked example and its limits: [docs/simulation.md](docs/simulation.md).
+Details: [docs/simulation.md](docs/simulation.md).
 
-## Known limits
+## Limitations
 
-The data is simulated, and so are the traffic numbers of the what-if simulation. Camera/YOLO analysis and login are **not built**.
-The full list is in [docs/known-limits.md](docs/known-limits.md).
+- Sensor readings are simulated.
+- The traffic model is not calibrated against real traffic.
+- The model's test period is short (under three months).
+- Real data arrives hours late, so a model forecast starts from older readings.
+- AQI from hourly PM2.5 is indicative: the official CPCB index uses a 24-hour average.
+
+## Security and privacy
+
+- **No login yet:** anyone who can reach the API can upload readings and acknowledge alerts. Do not expose it publicly.
+- The database user and password (`twin`) are for local development only.
+- API keys stay in `.env`, which Git ignores.
+- **Planned vehicle counting:** store only counts. No faces, number plates or video.
+
+## Data credits
+
+- Air quality data: [OpenAQ](https://openaq.org) and its source providers
+- Map data: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
+- Map tiles: [CARTO](https://carto.com/attributions)
+- AQI categories: Central Pollution Control Board, India
 
 ## Project layout
 
 ```
-backend/     FastAPI app (app/: API, consumer, jobs, forecast and alert rules), tests (tests/), Dockerfile
-simulator/   sensor simulator (generate_data.py) and the injector for bad messages and anomalies (inject.py)
-frontend/    React dashboard (src/), tests (test/)
-db/init/     SQL that runs on the first start of the database
-docs/        conventions, failure tests, forecast and alerts, simulation, known limits
+backend/     API, consumer, jobs, forecast and alert rules, tests
+frontend/    React dashboard and tests
+simulator/   sensor simulator and fault injector
+ml/          real-data download, training and prediction
+db/init/     database schema and sample sensors
+docs/        conventions, failure tests, forecast, simulation, limits
 ```
+
+## Team
+
+Astha Bang, Mariya Arshad, Khusi Tiwari, Uzma Sayeed, Arifa Siddiqui
