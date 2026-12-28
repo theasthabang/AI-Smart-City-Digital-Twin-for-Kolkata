@@ -6,7 +6,9 @@ export const STALE_AFTER_MS = 2 * 60 * 1000 // older than 2 minutes = stale
 // `now` must come from useNow() / serverNow() (the server's clock), never straight from Date.now().
 export function isStale(sensor, now) {
   if (sensor.aqi == null || !sensor.timestamp) return true
-  return now - Date.parse(sensor.timestamp) > STALE_AFTER_MS
+  // real stations report hourly and some hours late
+  const limit = sensor.type === 'air_quality_real' ? 8 * 60 * 60 * 1000 : STALE_AFTER_MS
+  return now - Date.parse(sensor.timestamp) > limit
 }
 
 // One place that decides everything a sensor looks like: { stale, id, label, color, tint, textColor, advice, display }.
@@ -18,7 +20,7 @@ export function getSensorStatus(sensor, now) {
 
 // Numbers for the summary cards. Stale sensors are left out: they don't describe the city right now.
 export function summarize(sensors, now) {
-  const live = sensors.filter((s) => !isStale(s, now))
+  const live = sensors.filter((s) => !isStale(s, now) && s.type !== 'air_quality_real')
   if (live.length === 0) {
     return { total: sensors.length, live: 0, avg: null, worst: null, above200: 0 }
   }

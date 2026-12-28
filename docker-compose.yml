@@ -102,10 +102,13 @@ services:
   jobs:                              # forecast, forecast alerts and anomaly alerts every JOBS_INTERVAL_S seconds (same image as the API)
     build: ./backend
     command: python -m app.jobs
+    volumes:
+      - ./ml:/app/ml:ro
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg://twin:twin@db:5432/twin
       KAFKA_BOOTSTRAP: kafka:19092
+      OPENAQ_API_KEY: ${OPENAQ_API_KEY:-}
       JOBS_INTERVAL_S: "300"             # seconds between runs
       ANOMALY_JUMP_AQI: "150"            # JUMP: AQI changes by more than this between two readings in a row
       ANOMALY_JUMP_WINDOW_MINUTES: "10"  # ...within the last this many minutes

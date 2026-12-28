@@ -4,3 +4,6 @@ uvicorn[standard]>=0.29
 sqlalchemy>=2.0
 psycopg[binary]>=3.1
 confluent-kafka
+lightgbm>=4
+pandas>=2.2
+numpy

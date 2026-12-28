@@ -14,6 +14,7 @@ export function featureToSensor(feature) {
   return {
     id: feature.id,
     name: p.name,
+    type: p.type,
     aqi: p.aqi,              // null if the sensor has no readings yet
     pm25: p.pm25,
     temperature: p.temperature,

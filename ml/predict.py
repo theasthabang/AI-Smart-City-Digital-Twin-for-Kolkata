@@ -1,4 +1,5 @@
 import json
+import os
 import time
 import urllib.parse
 import urllib.request
@@ -19,6 +20,8 @@ MIN_HOURS = 24      # needed out of the last 48
 
 
 def api_key():
+    if os.getenv("OPENAQ_API_KEY"):
+        return os.getenv("OPENAQ_API_KEY")
     env = (HERE.parent / ".env").read_text(encoding="utf-8-sig")
     return next(l.split("=", 1)[1].strip() for l in env.splitlines() if l.startswith("OPENAQ_API_KEY="))
 

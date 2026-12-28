@@ -18,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import text
 
-from . import config
+from . import config, real
 from .alerting import (
     OpenAlert, Plan, anomaly_wants, forecast_want, plan_anomaly_alerts, plan_forecast_alerts,
 )
@@ -131,7 +131,7 @@ def build_forecasts(sensors: list[SensorState], hourly: dict, now: datetime):
     return forecasts, skipped
 
 
-def write_forecasts(conn, forecasts: dict, made_at: datetime) -> int:
+def write_forecasts(conn, forecasts: dict, made_at: datetime, method: str = METHOD) -> int:
     """One INSERT for the whole run. made_at is the same for every row of the run. A repeat is skipped silently."""
     rows = [(sid, p) for sid, points in forecasts.items() for p in points]
     if not rows:
@@ -146,7 +146,7 @@ def write_forecasts(conn, forecasts: dict, made_at: datetime) -> int:
         ON CONFLICT DO NOTHING
     """
     params = {
-        "made_at": made_at, "method": METHOD,
+        "made_at": made_at, "method": method,
         "sensor_ids": [sid for sid, _ in rows],
         "target_times": [p.target_time for _, p in rows],
         "preds": [p.aqi_pred for _, p in rows],
@@ -217,13 +217,17 @@ def run_once(db_engine=engine, now: datetime | None = None, thresholds: Threshol
     started = time.perf_counter()
     summary = RunSummary()
 
+    real_ids, model_points = real.update(db_engine, now)
+
     with db_engine.begin() as conn:
         sensors = load_sensors(conn, now)
         summary.sensors = len(sensors)
 
         # a. forecasts
-        forecasts, summary.skipped = build_forecasts(sensors, load_hourly(conn, now), now)
+        forecasts, summary.skipped = build_forecasts([s for s in sensors if s.id not in model_points], load_hourly(conn, now), now)
         summary.forecast_rows = write_forecasts(conn, forecasts, now)
+        summary.forecast_rows += write_forecasts(conn, model_points, now, real.METHOD)
+        forecasts.update(model_points)
 
         # b. forecast alerts
         names = {s.id: s.name for s in sensors}
@@ -235,7 +239,7 @@ def run_once(db_engine=engine, now: datetime | None = None, thresholds: Threshol
 
         # c. anomaly rules
         recent = load_recent(conn, now, max(t.jump_window_minutes, t.stuck_minutes))
-        findings = find_anomalies({s.id: s.latest_time for s in sensors}, recent, now, t)
+        findings = find_anomalies({s.id: s.latest_time for s in sensors if s.id not in real_ids}, recent, now, t)
         anomaly_plan = plan_anomaly_alerts(anomaly_wants(findings), load_open_alerts(conn, "anomaly"))
 
         for plan, alert_type in ((forecast_plan, "forecast"), (anomaly_plan, "anomaly")):

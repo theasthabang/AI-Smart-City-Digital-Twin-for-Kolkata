@@ -140,7 +140,7 @@ def get_sensor_ids(api_url: str) -> list[int]:
     """Ask the API which sensors exist (GET /sensors returns GeoJSON features with ids)."""
     r = requests.get(f"{api_url}/sensors", timeout=10)
     r.raise_for_status()
-    return [f["id"] for f in r.json()["features"]]
+    return [f["id"] for f in r.json()["features"] if f["properties"].get("type") != "air_quality_real"]
 
 
 # ---- Sinks: where the readings go. Both have send(readings) -> number of readings that FAILED ----

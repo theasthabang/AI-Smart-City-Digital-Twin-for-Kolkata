@@ -69,7 +69,7 @@ def main():
 
     if args.case in ANOMALY_CASES:
         try:
-            ids = [f["id"] for f in requests.get(f"{args.api_url}/sensors", timeout=10).json()["features"]]
+            ids = [f["id"] for f in requests.get(f"{args.api_url}/sensors", timeout=10).json()["features"] if f["properties"].get("type") != "air_quality_real"]
         except (requests.RequestException, KeyError, ValueError) as e:
             sys.exit(f"Can't read the sensor list from {args.api_url}: {e}\nInside Docker use --api-url http://api:8000")
         if args.sensor_id not in ids:
