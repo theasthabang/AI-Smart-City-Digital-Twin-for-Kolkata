@@ -23,3 +23,4 @@ ANOMALY_JUMP_WINDOW_MINUTES = float(os.getenv("ANOMALY_JUMP_WINDOW_MINUTES", "10
 ANOMALY_STUCK_MINUTES = float(os.getenv("ANOMALY_STUCK_MINUTES", "30"))            # STUCK: the very same AQI in every reading of this many minutes
 ANOMALY_STUCK_MIN_READINGS = int(os.getenv("ANOMALY_STUCK_MIN_READINGS", "4"))     # ...with at least this many readings
 ANOMALY_SILENT_MINUTES = float(os.getenv("ANOMALY_SILENT_MINUTES", "5"))           # SILENT: no reading for more than this many minutess
+FORECAST_RETENTION_HOURS = float(os.getenv("FORECAST_RETENTION_HOURS", "48"))  # older forecasts are deleted by each run
