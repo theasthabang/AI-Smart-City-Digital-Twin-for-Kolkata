@@ -60,6 +60,8 @@ def thresholds_from_config() -> Thresholds:
         stuck_minutes=config.ANOMALY_STUCK_MINUTES,
         stuck_min_readings=config.ANOMALY_STUCK_MIN_READINGS,
         silent_minutes=config.ANOMALY_SILENT_MINUTES,
+        outlier_aqi=config.ANOMALY_OUTLIER_AQI,
+        outlier_min_neighbours=config.ANOMALY_OUTLIER_MIN_NEIGHBOURS,
     )
 
 
@@ -104,6 +106,20 @@ def load_recent(conn, now: datetime, minutes: float) -> dict[int, list]:
     result: dict[int, list] = {}
     for sensor_id, ts, aqi in conn.execute(text(sql), {"since": now - timedelta(minutes=minutes), "now": now}):
         result.setdefault(sensor_id, []).append((ts, aqi))
+    return result
+
+
+def load_neighbours(conn, radius_m: float) -> dict[int, list]:
+    """{sensor_id: [ids of the sensors of the same type within radius_m metres]}. geography = distances in metres."""
+    sql = """
+        SELECT a.id, b.id FROM sensors a
+        JOIN sensors b ON b.id <> a.id AND b.type = a.type
+                      AND ST_DWithin(a.location::geography, b.location::geography, :radius)
+        ORDER BY a.id, b.id
+    """
+    result: dict[int, list] = {}
+    for sensor_id, other in conn.execute(text(sql), {"radius": radius_m}):
+        result.setdefault(sensor_id, []).append(other)
     return result
 
 
@@ -239,7 +255,8 @@ def run_once(db_engine=engine, now: datetime | None = None, thresholds: Threshol
 
         # c. anomaly rules
         recent = load_recent(conn, now, max(t.jump_window_minutes, t.stuck_minutes))
-        findings = find_anomalies({s.id: s.latest_time for s in sensors if s.id not in real_ids}, recent, now, t)
+        findings = find_anomalies({s.id: s.latest_time for s in sensors if s.id not in real_ids}, recent, now, t,
+                                  load_neighbours(conn, config.ANOMALY_OUTLIER_RADIUS_M))
         anomaly_plan = plan_anomaly_alerts(anomaly_wants(findings), load_open_alerts(conn, "anomaly"))
 
         for plan, alert_type in ((forecast_plan, "forecast"), (anomaly_plan, "anomaly")):

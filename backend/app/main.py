@@ -12,7 +12,7 @@ from .config import ALLOWED_ORIGINS
 from .db import engine
 from .realtime import KafkaBroadcaster, manager
 from .realtime import router as ws_router
-from .routes import alerts, forecasts, sensors, simulate
+from .routes import admin, alerts, forecasts, sensors, simulate
 
 # uvicorn only configures its own loggers; this makes our INFO messages (connects, shutdown) visible too.
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -65,6 +65,7 @@ app.include_router(sensors.router)
 app.include_router(forecasts.router)
 app.include_router(alerts.router)
 app.include_router(simulate.router)
+app.include_router(admin.router)
 app.include_router(ws_router)
 
 

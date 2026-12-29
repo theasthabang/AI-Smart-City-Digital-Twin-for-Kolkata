@@ -20,7 +20,10 @@ Air and traffic data usually sit in separate places, show only the current value
 | Signal timing what-if | Working (not calibrated) |
 | LightGBM model trained on real data (`ml/`), 7 real stations on the dashboard | Working |
 | Login with three roles (public, operator, admin) | Working |
-| Admin page, spatial outlier rule, vehicle counting, hosting, CI | Not built |
+| Admin page: health summary and audit log | Working |
+| Spatial outlier rule: compares each simulated sensor with its neighbours (PostGIS) | Working |
+| Automatic tests on every push (GitHub Actions) | Working |
+| Vehicle counting, hosting | Not built |
 
 **20 sensors are simulated.** The other 7 are real OpenAQ stations (PM2.5, hours late). Their temperature is a weather-model estimate from Open-Meteo.
 
@@ -148,8 +151,8 @@ At 1 hour ahead, "same as now" is still better (4.1 against 5.9).
 
 | Tests | Run with | Last result |
 |---|---|---|
-| Backend: rules, forecast, alerts, jobs, API, consumer, simulation | `docker compose run --rm tests` | 157 passed (29 Dec 2026) |
-| Frontend | `cd frontend` then `npm test` | 85 passed (29 Dec 2026) |
+| Backend: rules, forecast, alerts, jobs, API, consumer, simulation | `docker compose run --rm tests` | 162 passed (29 Dec 2026) |
+| Frontend | `cd frontend` then `npm test` | 87 passed (29 Dec 2026) |
 
 Failure tests (stopping the consumer or database, sending bad messages) are in [docs/failure-tests.md](docs/failure-tests.md).
 

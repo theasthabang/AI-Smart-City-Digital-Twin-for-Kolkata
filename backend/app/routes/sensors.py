@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.exc import DataError, IntegrityError
 
+from ..audit import record
 from ..auth import require_upload
 from ..db import engine
 from ..readings_repo import insert_readings
@@ -125,8 +126,8 @@ def sensor_history(
     return [dict(r) for r in rows]
 
 
-@router.post("/readings/bulk", status_code=201, dependencies=[Depends(require_upload)])
-def create_readings_bulk(readings: ReadingsBulk):
+@router.post("/readings/bulk", status_code=201)
+def create_readings_bulk(readings: ReadingsBulk, user: dict | None = Depends(require_upload)):
     """Insert many readings at once. A reading that is already stored is skipped, not an error."""
     ids = sorted({r.sensor_id for r in readings})
     rows = [
@@ -164,5 +165,8 @@ def create_readings_bulk(readings: ReadingsBulk):
             # ReadingIn already rejects every value we know the columns cannot hold. This is the safety net:
             # a value that still slips through is the client's problem (422), not a server crash (500).
             raise HTTPException(status_code=422, detail="a value is outside what the database can store; nothing was saved")
+
+        if user:
+            record(conn, user, "readings.upload", f"{len(ids)} sensor(s)", {"inserted": inserted})
 
     return {"inserted": inserted, "duplicates_ignored": len(rows) - inserted}

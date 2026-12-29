@@ -16,6 +16,7 @@ export function useAuth() {
     email: session?.user?.email ?? null,
     role,
     isStaff: role === 'operator' || role === 'admin',
+    isAdmin: role === 'admin',
     signIn: async (email, password) => {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       return error ? error.message : null

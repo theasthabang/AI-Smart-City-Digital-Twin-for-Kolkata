@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from ..audit import record
 from ..auth import require_staff
 from ..clock import server_time
 from ..db import engine
@@ -90,5 +91,6 @@ def acknowledge_alert(alert_id: int, user: dict = Depends(require_staff)):
             conn.execute(
                 text("UPDATE alerts SET status = 'acknowledged', acknowledged_at = now() WHERE id = :id"), {"id": alert_id}
             )
+            record(conn, user, "alert.acknowledge", f"alert {alert_id}")
         alert = conn.execute(text(ALERT_SQL + " WHERE a.id = :id"), {"id": alert_id}).mappings().one()
     return dict(alert)

@@ -68,6 +68,15 @@ def clean_old_data(request):
             conn.execute(text(f"DELETE FROM readings WHERE {OLD_DATA}"))
 
 
+@pytest.fixture(autouse=True)
+def clean_test_audit(request):
+    """Tests act as test users; their audit rows must not show up on the real admin page."""
+    yield
+    if "engine" in request.fixturenames:
+        with request.getfixturevalue("engine").begin() as conn:
+            conn.execute(text("DELETE FROM audit_log WHERE actor_email = 'test' OR actor_email LIKE '%@test'"))
+
+
 @pytest.fixture
 def old_rows(engine):
     """Callable: the (sensor_id, aqi) pairs currently stored from test data."""

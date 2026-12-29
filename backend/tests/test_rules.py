@@ -32,3 +32,17 @@ def test_most_sensors_silent_gives_one_finding():
 
 def test_normal_readings_give_nothing():
     assert rules({1: ago(1)}, {1: [(ago(2), 80), (ago(1), 85)]}) == []
+
+
+def test_outlier_is_compared_with_nearby_sensors():
+    now = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+    recent = {sid: [(now, aqi)] for sid, aqi in {1: 320, 2: 90, 3: 100, 4: 110}.items()}
+    times = {sid: now for sid in recent}
+    limits = Thresholds(jump_aqi=150, jump_window_minutes=10, stuck_minutes=30, stuck_min_readings=4, silent_minutes=5)
+    near = {1: [2, 3, 4], 2: [1, 3, 4], 3: [1, 2, 4], 4: [1, 2, 3]}
+    found = find_anomalies(times, recent, now, limits, near)
+    assert [(f.rule, f.sensor_id) for f in found] == [("outlier", 1)]
+    assert found[0].details == {"value": 320, "neighbour_median": 100, "neighbours": 3}
+    assert find_anomalies(times, recent, now, limits, {1: [2, 3]}) == []  # too few neighbours to judge
+    assert find_anomalies(times, recent, now, limits) == []               # no locations: the rule is off
+

@@ -34,3 +34,14 @@ CREATE TABLE IF NOT EXISTS alerts (
 CREATE UNIQUE INDEX IF NOT EXISTS uq_alerts_open_dedupe
     ON alerts (dedupe_key) WHERE status IN ('active', 'acknowledged');
 CREATE INDEX IF NOT EXISTS idx_alerts_status_created ON alerts (status, created_at DESC);
+
+-- Who changed what. Rows are only added, never edited, by the API.
+CREATE TABLE IF NOT EXISTS audit_log (
+    id          BIGSERIAL PRIMARY KEY,
+    at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    actor_email TEXT,
+    actor_role  TEXT NOT NULL,
+    action      TEXT NOT NULL,                       -- for example alert.acknowledge
+    target      TEXT NOT NULL,                       -- for example alert 12
+    details     JSONB NOT NULL DEFAULT '{}'::jsonb
+);

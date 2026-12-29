@@ -27,5 +27,8 @@ ANOMALY_JUMP_AQI = float(os.getenv("ANOMALY_JUMP_AQI", "150"))                  
 ANOMALY_JUMP_WINDOW_MINUTES = float(os.getenv("ANOMALY_JUMP_WINDOW_MINUTES", "10"))  # ...and that happened within this many minutes
 ANOMALY_STUCK_MINUTES = float(os.getenv("ANOMALY_STUCK_MINUTES", "30"))            # STUCK: the very same AQI in every reading of this many minutes
 ANOMALY_STUCK_MIN_READINGS = int(os.getenv("ANOMALY_STUCK_MIN_READINGS", "4"))     # ...with at least this many readings
+ANOMALY_OUTLIER_AQI = float(os.getenv("ANOMALY_OUTLIER_AQI", "150"))             # OUTLIER: differs from the median of nearby sensors by more than this
+ANOMALY_OUTLIER_RADIUS_M = float(os.getenv("ANOMALY_OUTLIER_RADIUS_M", "5000"))    # ..."nearby" = within this many metres
+ANOMALY_OUTLIER_MIN_NEIGHBOURS = int(os.getenv("ANOMALY_OUTLIER_MIN_NEIGHBOURS", "3"))  # ...with at least this many neighbours
 ANOMALY_SILENT_MINUTES = float(os.getenv("ANOMALY_SILENT_MINUTES", "5"))           # SILENT: no reading for more than this many minutess
 FORECAST_RETENTION_HOURS = float(os.getenv("FORECAST_RETENTION_HOURS", "48"))  # older forecasts are deleted by each run

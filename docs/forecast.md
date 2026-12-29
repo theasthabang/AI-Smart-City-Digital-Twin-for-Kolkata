@@ -17,3 +17,9 @@ The job (`python -m app.jobs`) runs every 5 minutes.
     docker compose exec jobs python -m app.jobs --once
 
 To trigger each anomaly, see the options described at the top of `simulator/inject.py`.
+
+## Spatial outlier rule
+
+Each simulated sensor is compared with the median of the sensors within 5 km (PostGIS `ST_DWithin`), when at least 3 of them are reporting. A difference of more than 150 AQI raises a "please check" alert. It can also be a real local event, such as a fire. Settings: `ANOMALY_OUTLIER_AQI`, `ANOMALY_OUTLIER_RADIUS_M`, `ANOMALY_OUTLIER_MIN_NEIGHBOURS`.
+
+Demo: stop the simulator, then run `python inject.py outlier --sensor-id 2` in the `simulator` folder.

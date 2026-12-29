@@ -58,9 +58,18 @@ def require_staff(user: dict = Depends(current_user)) -> dict:
     return user
 
 
-def require_upload(x_ingest_key: str | None = Header(None), authorization: str | None = Header(None)) -> None:
+def require_admin(user: dict = Depends(current_user)) -> dict:
+    """Admins only."""
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="only an admin may do this")
+    return user
+
+
+def require_upload(x_ingest_key: str | None = Header(None), authorization: str | None = Header(None)) -> dict | None:
     """Uploading readings: a program with the secret INGEST_KEY, or a signed-in admin."""
     if config.INGEST_KEY and x_ingest_key and hmac.compare_digest(x_ingest_key.encode(), config.INGEST_KEY.encode()):
-        return
-    if current_user(authorization)["role"] != "admin":
+        return None  # a program, not a person: nothing to put in the audit log
+    user = current_user(authorization)
+    if user["role"] != "admin":
         raise HTTPException(status_code=403, detail="only an admin may upload readings")
+    return user

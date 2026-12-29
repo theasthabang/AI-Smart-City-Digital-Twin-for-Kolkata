@@ -65,6 +65,10 @@ export const getAlerts = (signal) => request('/alerts?status=active&status=ackno
 export const acknowledgeAlert = async (id, signal) =>
   request(`/alerts/${id}/acknowledge`, signal, { method: 'POST', headers: await authHeader() })
 
+// Admin only: the health summary and the newest audit log rows.
+export const getAdminOverview = async (signal) => request('/admin/overview', signal, { headers: await authHeader() })
+export const getAuditLog = async (signal) => request('/admin/audit?limit=100', signal, { headers: await authHeader() })
+
 // POST /simulate -> an ESTIMATE of the waits at one junction, for the current and a new signal plan. No database is used.
 export const simulate = async (body, signal) =>
   request('/simulate', signal, {

@@ -6,11 +6,14 @@ event, and a flat line can be a calm night. The rules only point a person to a p
   JUMP    the AQI changed by more than `jump_aqi` between two readings in a row (within the last `jump_window_minutes`)
   STUCK   the very same AQI in every reading of the last `stuck_minutes`, and at least `stuck_min_readings` readings
   SILENT  no reading for more than `silent_minutes`
+  OUTLIER the newest AQI differs by more than `outlier_aqi` from the median of the nearby sensors (at least
+          `outlier_min_neighbours` of them). "Nearby" is decided by the database (PostGIS ST_DWithin, see jobs.py).
 If more than half of all sensors are SILENT, the cause is probably the pipeline, not the sensors: we report ONE finding
 for all of them instead of one per sensor.
 """
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from statistics import median
 
 UNUSUAL = "Unusual reading, please check"
 MOST_SILENT_MESSAGE = "No data from most sensors, check the pipeline"
@@ -23,11 +26,13 @@ class Thresholds:
     stuck_minutes: float
     stuck_min_readings: int
     silent_minutes: float
+    outlier_aqi: float = 150
+    outlier_min_neighbours: int = 3
 
 
 @dataclass(frozen=True)
 class Finding:
-    rule: str                 # jump | stuck | silent | silent_most
+    rule: str                 # jump | stuck | silent | silent_most | outlier
     sensor_id: int | None     # None for silent_most (it is about all sensors)
     message: str
     details: dict = field(default_factory=dict)
@@ -64,11 +69,27 @@ def check_silent(last_reading_time: datetime | None, now: datetime, minutes: flo
     return {"minutes_silent": round(silent_for, 1)} if silent_for > minutes else None
 
 
-def find_anomalies(last_reading_times: dict, recent_readings: dict, now: datetime, t: Thresholds) -> list[Finding]:
+def check_outlier(value: float, nearby: list, difference: float, min_neighbours: int) -> dict | None:
+    """value: this sensor's newest AQI. nearby: the newest AQI of each nearby sensor that is reporting."""
+    if len(nearby) < min_neighbours:
+        return None  # too few neighbours to say what is normal here
+    typical = median(nearby)
+    if abs(value - typical) <= difference:
+        return None
+    return {"value": value, "neighbour_median": round(typical, 1), "neighbours": len(nearby)}
+
+
+def find_anomalies(last_reading_times: dict, recent_readings: dict, now: datetime, t: Thresholds,
+                   neighbours: dict | None = None) -> list[Finding]:
     """last_reading_times: {sensor_id: time of its newest reading, or None}  (every sensor must be a key).
-    recent_readings: {sensor_id: [(timestamp, aqi), ...]} for the recent window."""
+    recent_readings: {sensor_id: [(timestamp, aqi), ...]} for the recent window.
+    neighbours: {sensor_id: [ids of nearby sensors]}. Without it the OUTLIER rule is off."""
     silent = {sid: d for sid, last in last_reading_times.items() if (d := check_silent(last, now, t.silent_minutes))}
     most_are_silent = len(silent) * 2 > len(last_reading_times)  # strictly more than half
+
+    # Only sensors that are reporting now can be compared with each other.
+    newest = {sid: max(recent_readings[sid])[1] for sid in last_reading_times
+              if sid not in silent and recent_readings.get(sid)}
 
     findings = []
     if most_are_silent:
@@ -95,4 +116,12 @@ def find_anomalies(last_reading_times: dict, recent_readings: dict, now: datetim
                 f"{UNUSUAL} (the same AQI, {stuck['value']:g}, in all {stuck['readings']} readings of the last {t.stuck_minutes:g} minutes)",
                 stuck,
             ))
+        if neighbours and sid in newest:
+            nearby = [newest[n] for n in neighbours.get(sid, []) if n in newest]
+            if odd := check_outlier(newest[sid], nearby, t.outlier_aqi, t.outlier_min_neighbours):
+                findings.append(Finding(
+                    "outlier", sid,
+                    f"{UNUSUAL} (AQI {odd['value']:g}, but about {odd['neighbour_median']:g} at {odd['neighbours']} nearby sensors)",
+                    odd,
+                ))
     return findings

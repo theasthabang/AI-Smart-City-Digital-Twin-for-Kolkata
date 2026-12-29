@@ -8,6 +8,13 @@ Sign-in is handled by Supabase. The API checks every protected request with Supa
 | Acknowledge an alert | no | yes | yes |
 | Run the traffic simulation | no | yes | yes |
 | Upload readings (`POST /readings/bulk`) | no | no | yes, or a program with `INGEST_KEY` |
+| Admin page: health summary and audit log | no | no | yes |
+
+The audit log records alert acknowledgements and uploads made by a signed-in admin. On a database that already exists, create its table once (from the project folder, in PowerShell):
+
+```powershell
+Get-Content db\init\zz_forecasts_alerts.sql | docker compose exec -T db psql -U twin -d twin
+```
 
 ## Set up accounts (once)
 

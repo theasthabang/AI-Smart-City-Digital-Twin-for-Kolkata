@@ -10,6 +10,7 @@ and give one chosen sensor (--sensor-id, default 1) the odd pattern. Stop the si
   python inject.py jump             # the chosen sensor's AQI jumps by about 200 in its newest reading
   python inject.py stuck            # the chosen sensor sends the very same AQI (123.4) in every reading
   python inject.py silent           # the chosen sensor's newest reading is 8 minutes old, the others are fresh
+  python inject.py outlier --sensor-id 2   # sensor 2 (Park Street) reads far above its neighbours the whole time
 """
 import argparse
 import json
@@ -21,9 +22,10 @@ from datetime import datetime, timedelta, timezone
 import requests
 from confluent_kafka import Producer
 
-ANOMALY_CASES = ("jump", "stuck", "silent")
+ANOMALY_CASES = ("jump", "stuck", "silent", "outlier")
 DEMO_MINUTES = 35     # how far back the demo readings go (the STUCK rule looks at 30 minutes)
 STUCK_VALUE = 123.4
+OUTLIER_SIZE = 220     # the OUTLIER rule's default threshold is 150
 JUMP_SIZE = 200       # the JUMP rule's default threshold is 150
 SILENT_FOR_MIN = 8    # the SILENT rule's default threshold is 5 minutes
 
@@ -41,6 +43,8 @@ def anomaly_readings(case: str, sensor_ids: list[int], sensor_id: int, now: date
             if sid == sensor_id:
                 if case == "stuck":
                     value = STUCK_VALUE
+                elif case == "outlier":
+                    value = round(value + OUTLIER_SIZE, 1)
                 elif case == "jump" and minutes_ago == 0:
                     value = round(value + JUMP_SIZE, 1)
                 elif case == "silent" and minutes_ago < SILENT_FOR_MIN:

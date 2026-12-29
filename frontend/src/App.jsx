@@ -13,6 +13,7 @@ import SensorList from './components/SensorList.jsx'
 import AlertList from './components/AlertList.jsx'
 import AppTabs from './components/AppTabs.jsx'
 import SimulationPanel from './components/SimulationPanel.jsx'
+import AdminPanel from './components/AdminPanel.jsx'
 
 export default function App() {
   const auth = useAuth()
@@ -24,7 +25,8 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null)
   const selected = sensors?.find((s) => s.id === selectedId) ?? null
   const sideRef = useRef(null)
-  const [tab, setTab] = useState('dashboard')
+  const [chosenTab, setTab] = useState('dashboard')
+  const tab = chosenTab === 'admin' && !auth.isAdmin ? 'dashboard' : chosenTab // signing out leaves the admin page
   const [simulationOpened, setSimulationOpened] = useState(false) // the simulation panel is only built (and asks the API) once it was opened
   const selectTab = useCallback((id) => {
     setTab(id)
@@ -68,7 +70,7 @@ export default function App() {
         lastUpdated={lastUpdated}
         lastMessageAt={lastMessageAt}
         error={error}
-        tabs={<AppTabs active={tab} onChange={selectTab} />}
+        tabs={<AppTabs active={tab} onChange={selectTab} showAdmin={auth.isAdmin} />}
         account={<AccountMenu auth={auth} />}
       />
       <div role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard" className="tabpanel" hidden={tab !== 'dashboard'}>
@@ -112,6 +114,11 @@ export default function App() {
           </section>
         ))}
       </div>
+      {auth.isAdmin && (
+        <div role="tabpanel" id="panel-admin" aria-labelledby="tab-admin" className="tabpanel" hidden={tab !== 'admin'}>
+          {tab === 'admin' && <AdminPanel />}
+        </div>
+      )}
     </div>
   )
 }
