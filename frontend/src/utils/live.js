@@ -3,6 +3,7 @@
 // so React.memo can skip it.
 
 export const POLL_MS = 5000          // polling interval while the socket is down
+export const REFRESH_MS = 5 * 60000 // full reload: real stations are saved by the jobs and never arrive on the socket
 export const IDLE_MS = 35000         // no message of ANY type for this long = the connection is dead (the server pings every 15 s)
 const BACKOFF_BASE_MS = 1000
 const BACKOFF_MAX_MS = 30000

@@ -43,6 +43,7 @@ services:
       # One process plays both roles: broker (stores/serves messages) and controller (cluster metadata).
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LOG_DIRS: /var/lib/kafka/data   # keep messages in the volume below, not in /tmp
       CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw   # any fixed 22-character id; identifies this cluster's data
       # Three listeners. Kafka tells every client "reconnect to the ADVERTISED address", so each kind of
       # client needs an address it can actually reach:

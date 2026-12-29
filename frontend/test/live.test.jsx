@@ -236,7 +236,7 @@ describe('components', () => {
     act(() => lastSocket().emit({ type: 'readings', data: [reading(1, 400, Date.now() + 1000), reading(3, 300, Date.now() + 1000)] }))
     expect(within(cards).getByText('300')).toBeTruthy()                 // average of 400, 200, 300
     expect(within(cards).getByText('A')).toBeTruthy()                   // worst sensor = A (400)
-    expect(within(cards).getByText('of 3 live sensors')).toBeTruthy()
+    expect(within(cards).getByText('of 3 simulated sensors')).toBeTruthy()
 
     apiDown = true
     act(() => lastSocket().drop())

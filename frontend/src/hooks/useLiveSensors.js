@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer } from 'react'
 import { WS_URL, getLatest } from '../api/client.js'
 import { featureToSensor } from '../utils/geo.js'
-import { IDLE_MS, POLL_MS, backoffDelay, deriveStatus, initialLiveState, liveReducer } from '../utils/live.js'
+import { IDLE_MS, POLL_MS, REFRESH_MS, backoffDelay, deriveStatus, initialLiveState, liveReducer } from '../utils/live.js'
 
 // Live sensor data: load /sensors/latest once, then keep it fresh from the websocket.
 // While the socket is down, poll /sensors/latest every 5 s and reconnect with exponential backoff.
@@ -24,6 +24,7 @@ export function useLiveSensors() {
     let reconnectTimer = null
     let pollTimer = null
     let idleTimer = null
+    let refreshTimer = null
     const controller = new AbortController() // cancels any HTTP request still running on cleanup
 
     async function load() {
@@ -145,6 +146,7 @@ export function useLiveSensors() {
       if (disposed) return
       started = true
       connect()
+      refreshTimer = setInterval(load, REFRESH_MS)
     }, 0)
 
     return () => {
@@ -153,6 +155,7 @@ export function useLiveSensors() {
       clearTimeout(startTimer)
       clearTimeout(reconnectTimer)
       clearTimeout(idleTimer)
+      clearInterval(refreshTimer)
       stopPolling()
       teardown()
       window.removeEventListener('online', onOnline)

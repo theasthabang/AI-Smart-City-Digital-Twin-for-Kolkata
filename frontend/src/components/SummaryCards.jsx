@@ -20,7 +20,7 @@ export default function SummaryCards({ sensors, now, loading = false, alertCount
             hasLive ? (
               <>
                 <span className="dot" style={{ background: avgCategory.color }} aria-hidden="true" />
-                {avgCategory.label}
+                {avgCategory.label} · simulated sensors
               </>
             ) : (
               'No live data'
@@ -34,7 +34,7 @@ export default function SummaryCards({ sensors, now, loading = false, alertCount
           size="md"
           loading={waiting}
           value={hasLive ? s.worst.name : '—'}
-          hint={hasLive ? `AQI ${formatAqi(s.worst.aqi)}` : 'No live data'}
+          hint={hasLive ? `AQI ${formatAqi(s.worst.aqi)} · simulated` : 'No live data'}
         />
       </Card>
       <Card>
@@ -42,7 +42,7 @@ export default function SummaryCards({ sensors, now, loading = false, alertCount
           label={<><Icon name="wave" />Sensors above 200</>}
           loading={waiting}
           value={hasLive ? s.above200 : '—'}
-          hint={hasLive ? `of ${s.live} live sensors` : 'No live data'}
+          hint={hasLive ? `of ${s.live} simulated sensors` : 'No live data'}
         />
       </Card>
       <Card>
