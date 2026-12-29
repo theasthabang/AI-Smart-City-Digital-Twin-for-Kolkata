@@ -18,10 +18,11 @@ Air and traffic data usually sit in separate places, show only the current value
 | Kafka pipeline with dead-letter topic, PostGIS storage | Working |
 | Seasonal forecast, forecast alerts, jump / stuck / silent rules | Working |
 | Signal timing what-if | Working (not calibrated) |
-| LightGBM model trained on real data (`ml/`) | Trained; **not yet shown on the dashboard** |
-| Login and roles, spatial outlier rule, vehicle counting, hosting, CI | Not built |
+| LightGBM model trained on real data (`ml/`), 7 real stations on the dashboard | Working |
+| Login with three roles (public, operator, admin) | Working |
+| Admin page, spatial outlier rule, vehicle counting, hosting, CI | Not built |
 
-**The dashboard's sensor readings are simulated.** Only the model in `ml/` uses real data.
+**20 sensors are simulated.** The other 7 are real OpenAQ stations (PM2.5, hours late). Their temperature is a weather-model estimate from Open-Meteo.
 
 ## Architecture
 
@@ -31,8 +32,8 @@ simulator --> Kafka --+--> consumer --> PostGIS <--> jobs (forecast + alerts, ev
                       |                                   v
                       '--> WebSocket -------------> FastAPI --> React dashboard
 
-OpenAQ (real PM2.5) --> ml/train.py --> ml/model.txt --> ml/predict.py --> ml/forecast.json
-                                                          (not yet connected to PostGIS)
+OpenAQ (real PM2.5) --> ml/train.py --> ml/model.txt
+OpenAQ + Open-Meteo --> jobs (uses ml/model.txt) --> PostGIS
 ```
 
 **Stack:** React, Vite, Leaflet, Recharts · FastAPI · Apache Kafka (KRaft) · PostgreSQL 16 + PostGIS · LightGBM · Docker Compose
@@ -107,22 +108,6 @@ npm run dev
 | PostGIS (user, password and database are all `twin`; development only) | 127.0.0.1:5432 |
 | Kafka (from your machine) | 127.0.0.1:9092 |
 
-## URLs
-
-| What | URL |
-|---|---|
-| Dashboard | http://localhost:5173 |
-| API | http://localhost:8000 |
-| API docs (try the endpoints) | http://localhost:8000/docs |
-| Health check | http://localhost:8000/health |
-| Latest reading per sensor | http://localhost:8000/sensors/latest |
-| Forecast of sensor 1 | http://localhost:8000/sensors/1/forecast |
-| Open alerts | http://localhost:8000/alerts?status=active&status=acknowledged |
-| Simulation (POST, see below) | http://localhost:8000/simulate |
-| WebSocket | ws://localhost:8000/ws/readings |
-| PostGIS (user, password and database are all `twin`; development only) | 127.0.0.1:5432 |
-| Kafka (from your machine) | 127.0.0.1:9092 |
-
 ## Environment variables
 
 Names only. All have defaults that match `docker-compose.yml`.
@@ -163,8 +148,8 @@ At 1 hour ahead, "same as now" is still better (4.1 against 5.9).
 
 | Tests | Run with | Last result |
 |---|---|---|
-| Backend: rules, forecast, alerts, jobs, API, consumer, simulation | `docker compose run --rm tests` | 148 passed (28 Dec 2026) |
-| Frontend | `cd frontend` then `npm test` | 83 passed (28 Dec 2026) |
+| Backend: rules, forecast, alerts, jobs, API, consumer, simulation | `docker compose run --rm tests` | 157 passed (29 Dec 2026) |
+| Frontend | `cd frontend` then `npm test` | 85 passed (29 Dec 2026) |
 
 Failure tests (stopping the consumer or database, sending bad messages) are in [docs/failure-tests.md](docs/failure-tests.md).
 
@@ -181,11 +166,12 @@ The dashboard uses India's National AQI (CPCB), on a 0 to 500 scale. All colors 
 | 301–400 | Very poor |
 | 401–500 | Severe |
 
-A value above 500 is shown as "500+" and counted as Severe. A sensor with no reading for over 2 minutes is shown in grey with "--" and a "Stale" label.
+A value above 500 is shown as "500+" and counted as Severe. A simulated sensor with no reading for over 2 minutes (a real station: over 8 hours) is shown in grey with "--" and a "Stale" label.
 
 ## Forecast and alerts on the dashboard
 
 - **Forecast (`seasonal_baseline`):** usual AQI of each hour over the last 7 days, newest reading blended into the first 6 hours.
+- **Forecast (`lightgbm`):** used for real stations when their data is recent enough.
 - **Forecast alert:** warning when the predicted peak is above 200, critical above 300.
 - **Anomaly alert:** JUMP, STUCK or SILENT, worded "Unusual reading, please check".
 
@@ -200,17 +186,13 @@ Details: [docs/forecast.md](docs/forecast.md).
 
 ## What-if simulation
 
-A simplified Webster (1958) model of one junction with two roads. Arrival rates are typed-in assumptions. Every result is an estimate.
-
-```
-Invoke-RestMethod -Method Post -Uri http://localhost:8000/simulate -ContentType 'application/json' -Body '{"main_green_s": 45}'
-```
+A simplified Webster (1958) model of one junction with two roads. Arrival rates are typed-in assumptions. Every result is an estimate. It runs from the dashboard after signing in as operator or admin.
 
 Details: [docs/simulation.md](docs/simulation.md).
 
 ## Limitations
 
-- Sensor readings are simulated.
+- 20 of the 27 sensors are simulated.
 - The traffic model is not calibrated against real traffic.
 - The model's test period is short (under three months).
 - Real data arrives hours late, so a model forecast starts from older readings.
@@ -218,7 +200,7 @@ Details: [docs/simulation.md](docs/simulation.md).
 
 ## Security and privacy
 
-- **No login yet:** anyone who can reach the API can upload readings and acknowledge alerts. Do not expose it publicly.
+- Acknowledging alerts and running the simulation need an operator or admin sign-in. Uploading readings needs an admin or `INGEST_KEY`.
 - The database user and password (`twin`) are for local development only.
 - API keys stay in `.env`, which Git ignores.
 - **Planned vehicle counting:** store only counts. No faces, number plates or video.
