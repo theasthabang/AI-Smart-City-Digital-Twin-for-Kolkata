@@ -66,7 +66,13 @@ def forecast_want(sensor_id: int, name: str, points, now: datetime) -> Want | No
     )
 
 
-def plan_forecast_alerts(wants: dict, forecasted: set, open_alerts: list) -> Plan:
+def _passed(alert: OpenAlert, now: datetime | None) -> bool:
+    """True if the time this alert predicted is already over."""
+    peak_time = alert.details.get("peak_time")
+    return bool(now and peak_time and datetime.fromisoformat(peak_time) < now)
+
+
+def plan_forecast_alerts(wants: dict, forecasted: set, open_alerts: list, now: datetime | None = None) -> Plan:
     """wants: {sensor_id: Want}. forecasted: the sensors that got a forecast in this run.
     A sensor without a forecast is left as it is: no data is not the same as good air."""
     plan = Plan()
@@ -80,6 +86,10 @@ def plan_forecast_alerts(wants: dict, forecasted: set, open_alerts: list) -> Pla
         if not existing:
             plan.create.append(want)
         elif want.severity == "critical" and not critical:
+            plan.create.append(want)
+            plan.resolve += [Change(a.id, a.details) for a in existing]
+        elif want.severity == "warning" and critical and all(_passed(a, now) for a in critical):
+            # The critical prediction is over: close it and show what is predicted now.
             plan.create.append(want)
             plan.resolve += [Change(a.id, a.details) for a in existing]
         elif want.severity == "warning" and critical:

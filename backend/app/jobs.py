@@ -251,7 +251,7 @@ def run_once(db_engine=engine, now: datetime | None = None, thresholds: Threshol
         for sensor_id, points in forecasts.items():
             if want := forecast_want(sensor_id, names[sensor_id], points, now):
                 wants[sensor_id] = want
-        forecast_plan = plan_forecast_alerts(wants, set(forecasts), load_open_alerts(conn, "forecast"))
+        forecast_plan = plan_forecast_alerts(wants, set(forecasts), load_open_alerts(conn, "forecast") , now)
 
         # c. anomaly rules
         recent = load_recent(conn, now, max(t.jump_window_minutes, t.stuck_minutes))
