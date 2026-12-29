@@ -69,4 +69,4 @@
   .sim__cards { grid-template-columns: minmax(0, 1fr); }
   .sim-fields { grid-template-columns: minmax(0, 1fr); }
   .sim-bar { grid-template-columns: 8em minmax(0, 1fr) 5em; }
-}
+}.sim > .sim-suggest, .sim > .sim-advanced { margin-left: auto; margin-right: auto; }
