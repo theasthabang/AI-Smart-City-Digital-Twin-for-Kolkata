@@ -6,6 +6,10 @@ import { act, cleanup, render, renderHook, screen, within } from '@testing-libra
 const renders = vi.hoisted(() => ({ counts: {} }))
 const lineData = vi.hoisted(() => ({ last: [] }))
 
+vi.mock('../src/hooks/useAuth.js', () => ({
+  useAuth: () => ({ email: 'op@test.in', role: 'operator', isStaff: true, signIn: () => null, signOut: () => {} }),
+}))
+
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div>{children}</div>,
   TileLayer: () => null,

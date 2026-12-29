@@ -1,10 +1,11 @@
 import json
 from datetime import timezone
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.exc import DataError, IntegrityError
 
+from ..auth import require_upload
 from ..db import engine
 from ..readings_repo import insert_readings
 from ..schemas import ReadingsBulk
@@ -124,7 +125,7 @@ def sensor_history(
     return [dict(r) for r in rows]
 
 
-@router.post("/readings/bulk", status_code=201)
+@router.post("/readings/bulk", status_code=201, dependencies=[Depends(require_upload)])
 def create_readings_bulk(readings: ReadingsBulk):
     """Insert many readings at once. A reading that is already stored is skipped, not an error."""
     ids = sorted({r.sensor_id for r in readings})

@@ -1,9 +1,10 @@
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from ..auth import require_staff
 from ..clock import server_time
 from ..db import engine
 
@@ -76,11 +77,9 @@ def list_alerts(
 
 
 @router.post("/alerts/{alert_id}/acknowledge", response_model=AlertOut)
-def acknowledge_alert(alert_id: int):
+def acknowledge_alert(alert_id: int, user: dict = Depends(require_staff)):
     """Mark an alert as seen: active -> acknowledged. 404 if it does not exist, 409 if it is already resolved.
     Acknowledging an alert that is already acknowledged changes nothing and is not an error."""
-    # TODO(auth): only the roles "operator" and "admin" may acknowledge an alert once Supabase auth exists.
-    # Today anyone who can reach the API can.
     with engine.begin() as conn:
         row = conn.execute(text("SELECT status FROM alerts WHERE id = :id FOR UPDATE"), {"id": alert_id}).first()
         if row is None:

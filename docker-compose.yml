@@ -75,6 +75,7 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg://twin:twin@db:5432/twin   # "db" = the service name above, not localhost
+      INGEST_KEY: ${INGEST_KEY:-}
       KAFKA_BOOTSTRAP: kafka:19092
     ports:
       - "127.0.0.1:8000:8000"       # the dashboard (on your machine) talks to http://localhost:8000
@@ -121,6 +122,8 @@ services:
   simulator:                         # live readings every 5 s
     build: ./simulator
     command: python generate_data.py --bootstrap kafka:19092 --api-url http://api:8000
+    environment:
+      INGEST_KEY: ${INGEST_KEY:-}
     restart: unless-stopped
     depends_on:
       api: { condition: service_healthy }   # the simulator asks the API which sensor ids exist

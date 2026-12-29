@@ -39,6 +39,13 @@ button { font: inherit; color: inherit; }
 .topbar h1 { font-size: var(--text-md); font-weight: 600; }
 .topbar__updated { margin-left: auto; font-size: var(--text-sm); color: var(--muted); }
 
+.account { position: relative; display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); }
+.account__email { color: var(--muted); }
+.account__button { padding: var(--space-half) var(--space-1); font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.account__form { position: absolute; top: calc(100% + var(--space-1)); right: 0; z-index: 2000; display: flex; flex-direction: column; gap: var(--space-1); width: 240px; padding: var(--space-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.account__form label { display: flex; flex-direction: column; gap: var(--space-half); }
+.account__form input { font: inherit; padding: var(--space-half) var(--space-1); border: 1px solid var(--border); border-radius: var(--radius); }
+
 .banner {
   flex: none; padding: var(--space-1) var(--space-2); font-size: var(--text-sm);
   color: var(--error); background: var(--error-bg); border-bottom: 1px solid var(--error-border);

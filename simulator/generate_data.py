@@ -159,7 +159,9 @@ class HttpSink:
         for i in range(0, len(readings), BATCH_SIZE):
             chunk = readings[i:i + BATCH_SIZE]
             try:
-                r = requests.post(f"{self.api_url}/readings/bulk", json=chunk, timeout=60)
+                key = os.getenv("INGEST_KEY")  # the API refuses uploads without it
+                r = requests.post(f"{self.api_url}/readings/bulk", json=chunk, timeout=60,
+                                  headers={"X-Ingest-Key": key} if key else {})
                 r.raise_for_status()
             except requests.RequestException as e:
                 failed += len(chunk)

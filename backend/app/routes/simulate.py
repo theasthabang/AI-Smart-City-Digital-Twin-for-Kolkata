@@ -1,8 +1,9 @@
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ..auth import require_staff
 from ..simulation import MIN_GREEN_S, PlanResult, compare_plans, recommend_main_green
 
 router = APIRouter(tags=["simulation"])
@@ -103,10 +104,9 @@ def _assumptions(r: SimulationRequest, any_oversaturated: bool) -> list[str]:
 
 
 @router.post("/simulate", response_model=SimulationOut)
-def simulate(request: SimulationRequest):
+def simulate(request: SimulationRequest, user: dict = Depends(require_staff)):
     """What-if for one junction: the estimated waits for the current main green and a new one, and a suggested main green.
     An ESTIMATE from a simplified model with assumed arrival rates (see docs/simulation.md). No database is used."""
-    # TODO(auth): only the roles "operator" and "admin" may run simulations once auth exists. Today anyone can.
     settings = dict(cycle_s=request.cycle_s, lost_s=request.lost_s, main_rate=request.main_rate,
                     cross_rate=request.cross_rate, saturation_flow=request.saturation_flow)
     comparison = compare_plans(request.current_main_green_s, request.main_green_s, **settings)

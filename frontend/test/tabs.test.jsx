@@ -3,6 +3,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
+vi.mock('../src/hooks/useAuth.js', () => ({
+  useAuth: () => ({ email: 'op@test.in', role: 'operator', isStaff: true, signIn: () => null, signOut: () => {} }),
+}))
+
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div>{children}</div>,
   TileLayer: () => null,

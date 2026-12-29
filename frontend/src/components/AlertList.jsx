@@ -1,7 +1,7 @@
 import { timeAgo } from '../utils/time.js'
 import { Badge } from './ui'
 
-export default function AlertList({ alerts, error, now, selectedSensorId, onSelectSensor, onAcknowledge, pendingIds = [], ackError }) {
+export default function AlertList({ alerts, error, now, selectedSensorId, onSelectSensor, onAcknowledge, pendingIds = [], ackError, canAcknowledge = true }) {
   return (
     <section className="alert-list" aria-label="Alerts">
       <h2 className="alert-list__title">
@@ -10,6 +10,7 @@ export default function AlertList({ alerts, error, now, selectedSensorId, onSele
       {error && <p className="note note--error">Couldn't load alerts. {error}</p>}
       {ackError && <p className="note note--error" role="alert">{ackError}</p>}
       {alerts?.length === 0 && <p className="note">No open alerts.</p>}
+      {!canAcknowledge && alerts?.length > 0 && <p className="note">Sign in as operator or admin to acknowledge alerts.</p>}
       <ul className="alert-list__items">
         {(alerts ?? []).map((a) => (
           <li key={a.id} className={`alert-item${a.sensor_id != null && a.sensor_id === selectedSensorId ? ' alert-item--selected' : ''}`}>
@@ -23,7 +24,7 @@ export default function AlertList({ alerts, error, now, selectedSensorId, onSele
             </button>
             <div className="alert-item__foot">
               <span className="alert-item__time">{timeAgo(now - Date.parse(a.created_at))}</span>
-              {a.status === 'active' && (
+              {a.status === 'active' && canAcknowledge && (
                 <button type="button" className="alert-ack" disabled={pendingIds.includes(a.id)} onClick={() => onAcknowledge(a.id)}>
                   Acknowledge
                 </button>

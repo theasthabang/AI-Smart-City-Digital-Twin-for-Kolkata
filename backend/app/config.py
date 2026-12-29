@@ -10,6 +10,11 @@ ALLOWED_ORIGINS = [
     if o.strip()
 ]
 
+# ---- Login (Supabase). Both values are public by design; the secret key is never needed here. ----
+SUPABASE_URL = (os.getenv("SUPABASE_URL") or "https://rhejwaczfknpketburnq.supabase.co").rstrip("/")
+SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY") or "sb_publishable_vOixaViIAfa0eNbHszqoMQ_Uj-62Bl1"
+INGEST_KEY = os.getenv("INGEST_KEY", "")  # secret for programs that upload readings; empty = admins only
+
 # Same names and defaults that consumer.py already uses.
 KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "localhost:9092")
 KAFKA_TOPIC = os.getenv("KAFKA_TOPIC", "sensor.readings")

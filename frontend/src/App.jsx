@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAuth } from './hooks/useAuth.js'
 import { useAlerts } from './hooks/useAlerts.js'
 import { useLiveSensors } from './hooks/useLiveSensors.js'
 import { useNow } from './hooks/useNow.js'
+import AccountMenu from './components/AccountMenu.jsx'
 import StatusBar from './components/StatusBar.jsx'
 import SummaryCards from './components/SummaryCards.jsx'
 import MapView from './components/MapView.jsx'
@@ -13,6 +15,7 @@ import AppTabs from './components/AppTabs.jsx'
 import SimulationPanel from './components/SimulationPanel.jsx'
 
 export default function App() {
+  const auth = useAuth()
   // One live data source for the whole app: HTTP first, then the websocket (polling while it is down).
   const { sensors, status, lastUpdated, lastMessageAt, loading, error } = useLiveSensors()
   const now = useNow(5000) // the server's clock; drives the stale check, re-evaluated every 5 s
@@ -66,6 +69,7 @@ export default function App() {
         lastMessageAt={lastMessageAt}
         error={error}
         tabs={<AppTabs active={tab} onChange={selectTab} />}
+        account={<AccountMenu auth={auth} />}
       />
       <div role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard" className="tabpanel" hidden={tab !== 'dashboard'}>
         <div className="workspace">
@@ -94,13 +98,19 @@ export default function App() {
               onAcknowledge={alertState.acknowledge}
               pendingIds={alertState.pendingIds}
               ackError={alertState.ackError}
+              canAcknowledge={auth.isStaff}
             />
             <SensorList sensors={sensors} now={now} selectedId={selectedId} onSelect={toggleFromList} />
           </div>
         </div>
       </div>
       <div role="tabpanel" id="panel-simulation" aria-labelledby="tab-simulation" className="tabpanel" hidden={tab !== 'simulation'}>
-        {simulationOpened && <SimulationPanel />}
+        {simulationOpened && (auth.isStaff ? <SimulationPanel /> : (
+          <section className="sim">
+            <h2>Signal timing what-if</h2>
+            <p>Sign in as operator or admin to run the simulation.</p>
+          </section>
+        ))}
       </div>
     </div>
   )

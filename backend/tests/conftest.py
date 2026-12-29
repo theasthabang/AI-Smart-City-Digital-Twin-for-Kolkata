@@ -27,6 +27,18 @@ def wait_until(check, timeout=40.0, interval=0.4):
     return check()
 
 
+@pytest.fixture(autouse=True)
+def signed_in_as_operator(request, monkeypatch):
+    """The other API tests are not about login: they act as an operator. test_auth.py checks the real rules."""
+    if request.module.__name__.endswith("test_auth"):
+        return
+    from app.auth import require_staff, require_upload
+    from app.main import app
+
+    monkeypatch.setitem(app.dependency_overrides, require_staff, lambda: {"email": "test", "role": "operator"})
+    monkeypatch.setitem(app.dependency_overrides, require_upload, lambda: None)
+
+
 @pytest.fixture(scope="session")
 def engine():
     from app.db import engine as eng

@@ -223,6 +223,10 @@ Details: [docs/simulation.md](docs/simulation.md).
 - API keys stay in `.env`, which Git ignores.
 - **Planned vehicle counting:** store only counts. No faces, number plates or video.
 
+## Login and roles
+
+Visitors can view everything. Operators and admins sign in to acknowledge alerts and run the simulation. Setup: [docs/auth.md](docs/auth.md).
+
 ## Data credits
 
 - Air quality data: [OpenAQ](https://openaq.org) and its source providers

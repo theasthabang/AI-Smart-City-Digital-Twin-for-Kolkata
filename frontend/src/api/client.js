@@ -1,3 +1,5 @@
+import { authHeader } from '../auth/supabase.js'
+
 // Base URLs come from frontend/.env. They fall back to the local backend.
 const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 export const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/readings'
@@ -40,6 +42,8 @@ async function request(path, signal, options = {}) {
     clearTimeout(timer)
     signal?.removeEventListener('abort', onCallerAbort)
   }
+  if (res.status === 401) throw new Error('Please sign in again.')
+  if (res.status === 403) throw new Error('Your account is not allowed to do this.')
   if (!res.ok) throw new Error(explainErrors ? await explainError(res, path) : `The API returned an error (${res.status}) for ${path}.`)
   return res.json()
 }
@@ -58,13 +62,14 @@ export const getForecast = (id, signal) => request(`/sensors/${id}/forecast`, si
 export const getAlerts = (signal) => request('/alerts?status=active&status=acknowledged', signal)
 
 // POST /alerts/{id}/acknowledge -> the alert, now with status "acknowledged"
-export const acknowledgeAlert = (id, signal) => request(`/alerts/${id}/acknowledge`, signal, { method: 'POST' })
+export const acknowledgeAlert = async (id, signal) =>
+  request(`/alerts/${id}/acknowledge`, signal, { method: 'POST', headers: await authHeader() })
 
 // POST /simulate -> an ESTIMATE of the waits at one junction, for the current and a new signal plan. No database is used.
-export const simulate = (body, signal) =>
+export const simulate = async (body, signal) =>
   request('/simulate', signal, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
     body: JSON.stringify(body),
     explainErrors: true,
   })
