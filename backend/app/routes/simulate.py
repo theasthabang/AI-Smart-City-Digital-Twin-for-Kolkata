@@ -10,7 +10,7 @@ router = APIRouter(tags=["simulation"])
 
 ESTIMATE_NOTE = (
     "This is an ESTIMATE from a simplified textbook model (Webster, 1958). It is not calibrated against real traffic, "
-    "and the arrival rates are assumptions, not counts."
+    "and the arrival rates are assumptions or a count from a demo video, not live counts."
 )
 
 
@@ -89,8 +89,8 @@ def _plan_out(plan: PlanResult) -> dict:
 
 def _assumptions(r: SimulationRequest, any_oversaturated: bool) -> list[str]:
     items = [
-        f"The arrival rates ({r.main_rate:g} and {r.cross_rate:g} vehicles per second) are assumptions entered by the user, "
-        "not counts: the vehicle-counting module is not built.",
+        f"The arrival rates ({r.main_rate:g} and {r.cross_rate:g} vehicles per second) are assumptions entered by the user, or a count from a demo video "
+        "that is not from Kolkata. Nothing is counted live.",
         "A simplified textbook model (Webster, 1958): one junction, two phases, fixed signal times, random arrivals. "
         "It is not calibrated against real traffic.",
         f"A saturation flow of {r.saturation_flow:g} vehicles per second of green is a typical textbook value, not measured at this junction.",

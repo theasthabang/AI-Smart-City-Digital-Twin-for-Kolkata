@@ -2,7 +2,13 @@
 
 > **Everything on this page and on the Simulation screen is an ESTIMATE.** It comes from a simplified textbook model,
 > it is **not calibrated against real traffic**, and the arrival rates are **assumptions** typed in by a person.
-> The vehicle-counting module is not built, so no vehicle was counted for any of these numbers.
+> The arrival rates are assumptions. The one exception is the optional **video count** below.
+
+## Vehicle count from a demo video
+
+`ml/vehicle_counting.ipynb` (run in Google Colab) uses a pre-trained YOLOv8s model with ByteTrack to count vehicles that cross a line. The result is in `frontend/src/data/vehicle_counts.json`: 27 vehicles (24 cars, 2 trucks, 1 bus) in 44.2 s. **Fill from video count** divides it by the number of lanes (3), because the model's road is one lane, giving 0.20 vehicles per second for the main road.
+
+Limits: the clip is from [Pexels](https://www.pexels.com/video/a-city-street-with-cars-and-buses-on-it-18437773/) (video by Enrique B), not Kolkata. It was filmed at a signal, so it measures the flow through the line while queued vehicles start, not true arrivals. 44 seconds is a very small sample. Auto-rickshaws are not a class in the pre-trained model. The cross road rate is still an assumption. Ultralytics YOLO is licensed under AGPL-3.0.
 
 ## What it answers
 

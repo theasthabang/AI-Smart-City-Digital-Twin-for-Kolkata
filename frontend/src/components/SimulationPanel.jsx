@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSimulation } from '../hooks/useSimulation.js'
 import {
   CURRENT_MAIN_GREEN_S, DEFAULTS, MIN_GREEN_S, PRESETS, SATURATION_FLOW, SLIDER_MIN_S,
-  barPercent, describeDifference, formatWait, maxMainGreen,
+  barPercent, describeDifference, formatWait, maxMainGreen, ratePerLane,
 } from '../utils/simulation.js'
+import videoCount from '../data/vehicle_counts.json'
 import { Badge, Card } from './ui'
 
 // A number box that only accepts a valid value. While the text is not valid, the last valid value stays in use.
@@ -69,7 +70,10 @@ function Bar({ tag, tone, seconds, oversaturated }) {
   )
 }
 
-// What if the main road got more or less green? An ESTIMATE from a simplified model with ASSUMED arrival rates.
+const VIDEO_RATE = ratePerLane(videoCount)
+
+// What if the main road got more or less green? An ESTIMATE from a simplified model. The arrival rates are ASSUMED,
+// except that the main road's can be filled from a count of a demo video (ml/vehicle_counting.ipynb).
 export default function SimulationPanel() {
   const [cycle, setCycle] = useState(DEFAULTS.cycle)
   const [lost, setLost] = useState(DEFAULTS.lost)
@@ -105,7 +109,7 @@ export default function SimulationPanel() {
       </header>
       <p className="sim__intro">
         One junction, two roads sharing one signal cycle. Everything here is an <strong>estimate</strong> from a simplified textbook model
-        (Webster, 1958). The arrival rates are <strong>assumptions</strong> typed in or chosen from a preset: vehicles are not counted yet.
+        (Webster, 1958). The arrival rates are <strong>assumptions</strong>, unless you use the count from the demo video below. There is no live counting.
       </p>
 
       <div className="sim__controls">
@@ -118,6 +122,21 @@ export default function SimulationPanel() {
           <output htmlFor="main-green" className="sim__slider-value">{mainGreen} s</output>
         </div>
         <p className="note">Cross road green: {crossGreen} s (cycle {cycle} s, minus {lost} s lost time, minus the main green). Current plan: main green {currentMain} s.</p>
+      </div>
+
+      <div className="sim__video">
+        <p>
+          <strong>Demo video count:</strong> {videoCount.vehicles} vehicles in {videoCount.duration_s} s across {videoCount.lanes} lanes,
+          about {VIDEO_RATE.toFixed(2)} per second per lane.
+          <button type="button" className="sim-preset" aria-pressed={mainRate === VIDEO_RATE} onClick={() => setMainRate(VIDEO_RATE)}>
+            Fill from video count
+          </button>
+        </p>
+        <p className="note">
+          Counted with YOLOv8 from a <a href={videoCount.video_source} target="_blank" rel="noreferrer">stock video</a> ({videoCount.video_licence}).
+          It is not Kolkata traffic. It fills the main road only.
+          {videoCount.error_percent == null ? ' Not yet checked against a hand count.' : ` Difference from a hand count: ${videoCount.error_percent}%.`}
+        </p>
       </div>
 
       {loading && !result && <p className="note" aria-busy="true">Calculating the estimate…</p>}
@@ -183,7 +202,7 @@ export default function SimulationPanel() {
           ))}
         </div>
         <div className="sim-fields">
-          <NumberField id="main-rate" label="Main road arrivals (assumed)" unit="vehicles per second" value={mainRate} min={0.01} max={1} step={0.01} onValid={setMainRate} />
+          <NumberField id="main-rate" label={mainRate === VIDEO_RATE ? 'Main road arrivals (from video)' : 'Main road arrivals (assumed)'} unit="vehicles per second" value={mainRate} min={0.01} max={1} step={0.01} onValid={setMainRate} />
           <NumberField id="cross-rate" label="Cross road arrivals (assumed)" unit="vehicles per second" value={crossRate} min={0.01} max={1} step={0.01} onValid={setCrossRate} />
           <NumberField
             id="cycle" label="Cycle length" unit="seconds" value={cycle} min={40} max={180} step={1} whole onValid={setCycle}

@@ -10,6 +10,9 @@ export const MIN_GREEN_S = 10          // each road keeps at least this much gre
 
 export const DEFAULTS = { cycle: 90, lost: 10, mainRate: 0.12, crossRate: 0.1 }
 
+// The simulation's road is ONE lane (saturation flow 0.5 vehicles per second), so a count over several lanes is divided.
+export const ratePerLane = (count) => Math.round(Math.min(Math.max(count.vehicles / count.duration_s / count.lanes, 0.01), 1) * 100) / 100
+
 // Arrival-rate presets, in vehicles per second. They are ASSUMPTIONS for trying things out, not counts.
 export const PRESETS = [
   { id: 'off-peak', label: 'Off-peak', mainRate: 0.06, crossRate: 0.05 },

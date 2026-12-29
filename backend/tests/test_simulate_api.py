@@ -30,7 +30,7 @@ def test_it_says_estimate_and_that_the_inputs_are_assumptions():
     assert body["estimate"] is True
     assert "ESTIMATE" in body["estimate_note"] and "assumptions" in body["estimate_note"]
     text = " ".join(body["assumptions"]).lower()
-    assert "assumptions entered by the user" in text and "not calibrated" in text and "not built" in text
+    assert "assumptions entered by the user" in text and "not calibrated" in text and "nothing is counted live" in text
     assert len(body["assumptions"]) >= 5 and all(isinstance(a, str) for a in body["assumptions"])
 
 

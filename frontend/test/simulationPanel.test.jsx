@@ -38,7 +38,7 @@ describe('SimulationPanel: honesty', () => {
     expect(screen.getByText('Estimate')).toBeTruthy()                              // the chip
     expect(screen.getAllByText(/simplified textbook model/).length).toBeGreaterThan(0)   // in the intro, and in the assumptions
     expect(screen.getAllByText(/assumptions/).length).toBeGreaterThan(0)
-    expect(screen.getByText(/vehicles are not counted yet/)).toBeTruthy()
+    expect(screen.getByText(/There is no live counting/)).toBeTruthy()
     expect(screen.getAllByText(/\(estimate\)/).length).toBeGreaterThanOrEqual(3)   // the cards say "(estimate)" too
   })
 
@@ -212,5 +212,19 @@ describe('SimulationPanel: Advanced', () => {
     expect(screen.getByLabelText('Main road arrivals (assumed) (vehicles per second)')).toBeTruthy()
     expect(screen.getByLabelText('Cycle length (seconds)')).toBeTruthy()
     expect(screen.getByLabelText('Lost time per cycle (seconds)')).toBeTruthy()
+  })
+})
+
+describe('SimulationPanel: the video count', () => {
+  it('says where it came from, and fills only the main road, per lane', () => {
+    show()
+    expect(screen.getByText(/It is not Kolkata traffic/)).toBeTruthy()
+    const button = screen.getByRole('button', { name: 'Fill from video count' })
+    expect(button.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(button)
+    expect(lastInputs().main_rate).toBe(0.2)      // 27 vehicles / 44.2 s / 3 lanes
+    expect(lastInputs().cross_rate).toBe(0.1)
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByLabelText(/Main road arrivals \(from video\)/)).toBeTruthy()
   })
 })

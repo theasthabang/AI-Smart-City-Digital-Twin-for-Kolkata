@@ -23,7 +23,8 @@ Air and traffic data usually sit in separate places, show only the current value
 | Admin page: health summary and audit log | Working |
 | Spatial outlier rule: compares each simulated sensor with its neighbours (PostGIS) | Working |
 | Automatic tests on every push (GitHub Actions) | Working |
-| Vehicle counting, hosting | Not built |
+| Vehicle counting with YOLOv8 from a demo video (in Google Colab), usable in the simulation | Working |
+| Live camera counting, hosting | Not built |
 
 **20 sensors are simulated.** The other 7 are real OpenAQ stations (PM2.5, hours late). Their temperature is a weather-model estimate from Open-Meteo.
 
@@ -152,7 +153,7 @@ At 1 hour ahead, "same as now" is still better (4.1 against 5.9).
 | Tests | Run with | Last result |
 |---|---|---|
 | Backend: rules, forecast, alerts, jobs, API, consumer, simulation | `docker compose run --rm tests` | 162 passed (29 Dec 2026) |
-| Frontend | `cd frontend` then `npm test` | 87 passed (29 Dec 2026) |
+| Frontend | `cd frontend` then `npm test` | 88 passed (29 Dec 2026) |
 
 Failure tests (stopping the consumer or database, sending bad messages) are in [docs/failure-tests.md](docs/failure-tests.md).
 
@@ -206,7 +207,7 @@ Details: [docs/simulation.md](docs/simulation.md).
 - Acknowledging alerts and running the simulation need an operator or admin sign-in. Uploading readings needs an admin or `INGEST_KEY`.
 - The database user and password (`twin`) are for local development only.
 - API keys stay in `.env`, which Git ignores.
-- **Planned vehicle counting:** store only counts. No faces, number plates or video.
+- **Vehicle counting:** only counts are stored. No faces, number plates or video are kept in the project.
 
 ## Login and roles
 

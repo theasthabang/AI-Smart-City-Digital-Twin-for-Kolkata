@@ -26,6 +26,9 @@
 .sim__slider-row input[type="range"] { flex: 1; min-height: 32px; accent-color: var(--accent); }
 .sim__slider-value { min-width: 4ch; font-size: var(--text-lg); font-weight: 600; }
 
+.sim__video { margin-bottom: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.sim__video a { color: var(--accent); }
+
 .sim__cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .sim-card__title { margin-bottom: var(--space-half); font-size: var(--text-md); font-weight: 600; }
 .sim-card__plan, .sim-card__label { font-size: var(--text-xs); color: var(--muted); }
@@ -70,3 +73,5 @@
   .sim-fields { grid-template-columns: minmax(0, 1fr); }
   .sim-bar { grid-template-columns: 8em minmax(0, 1fr) 5em; }
 }.sim > .sim-suggest, .sim > .sim-advanced { margin-left: auto; margin-right: auto; }
+.sim__video .sim-preset { margin-left: var(--space-1); }
+.sim__video .sim-preset { margin-left: var(--space-1); }

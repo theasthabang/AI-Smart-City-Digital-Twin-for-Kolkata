@@ -1,0 +1,19 @@
+{
+  "video_source": "https://www.pexels.com/video/a-city-street-with-cars-and-buses-on-it-18437773/",
+  "video_licence": "Pexels licence, video by Enrique B",
+  "model": "yolov8s (pre-trained on COCO)",
+  "counted_on": "2026-12-29",
+  "duration_s": 44.2,
+  "direction": "down",
+  "vehicles": 27,
+  "by_class": {
+    "car": 24,
+    "motorcycle": 0,
+    "bus": 1,
+    "truck": 2
+  },
+  "arrival_rate_per_s": 0.611,
+  "hand_count": null,
+  "error_percent": null,
+  "lanes": 3
+}
