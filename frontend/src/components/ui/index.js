@@ -1,4 +1,5 @@
 // One import for pages: import { Card, Stat, Badge, Chip, Skeleton } from '../components/ui'
+export { default as Icon } from './Icon.jsx'
 export { default as Card } from './Card.jsx'
 export { default as Stat } from './Stat.jsx'
 export { default as Badge } from './Badge.jsx'

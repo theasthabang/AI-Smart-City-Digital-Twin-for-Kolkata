@@ -1,10 +1,10 @@
-/* Leaflet restyle: 1px borders instead of shadows, tokens instead of Leaflet's defaults. */
+/* Leaflet restyle: tokens instead of Leaflet's defaults. */
 /* Calm the standard OpenStreetMap tiles (used when there is no CARTO key): grey, slightly lighter. */
 .basemap-muted { filter: grayscale(1) contrast(0.85) brightness(1.08); }
 
 .leaflet-container { font-family: var(--font); font-size: var(--text-sm); background: var(--bg); }
 
-.leaflet-bar { box-shadow: none; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.leaflet-bar { box-shadow: var(--shadow-sm); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .leaflet-bar a, .leaflet-bar a:hover {
   color: var(--text); background: var(--surface); border-bottom: 1px solid var(--border);
 }
@@ -18,7 +18,7 @@
 
 .leaflet-popup-content-wrapper {
   color: var(--text); background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); box-shadow: none;
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-md);
 }
 .leaflet-popup-content { margin: var(--space-1) var(--space-2); font-size: var(--text-sm); line-height: 1.5; }
 .leaflet-popup-tip { background: var(--surface); box-shadow: none; border: 1px solid var(--border); }
@@ -27,14 +27,20 @@
 /* Legend (inside the map, top right so it never covers the attribution or the bottom sheet) */
 .legend {
   position: absolute; z-index: 1000; top: var(--space-1); right: var(--space-1);
-  padding: var(--space-1); font-size: var(--text-xs);
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 12px var(--space-2); font-size: var(--text-xs);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
 }
 .legend h2 { margin-bottom: var(--space-half); font-size: var(--text-xs); font-weight: 600; }
 .legend ul { margin: 0; padding: 0; list-style: none; }
 .legend li { display: flex; align-items: center; gap: var(--space-1); margin: 2px 0; }
 .legend .range { color: var(--muted); }
-@media (max-width: 800px) { .legend .range { display: none; } }
+.legend__note { margin-top: var(--space-1); color: var(--muted); }
+/* On a phone the legend is a compact strip along the top, clear of the zoom buttons. */
+@media (max-width: 800px) {
+  .legend { left: 56px; padding: var(--space-1) 12px; }
+  .legend h2, .legend .range, .legend__note { display: none; }
+  .legend ul { display: flex; flex-wrap: wrap; gap: 0 12px; }
+}
 
 /* A new reading eases the marker's opacity and color over 300 ms. Skipped if the user prefers less motion. */
 .sensor-marker { transition: fill-opacity 300ms ease, fill 300ms ease; }

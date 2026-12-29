@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Badge } from './ui'
+import { Badge, Icon } from './ui'
 
 export default function AccountMenu({ auth }) {
   const [open, setOpen] = useState(false)
@@ -13,7 +13,7 @@ export default function AccountMenu({ auth }) {
       <div className="account">
         <Badge>{auth.role}</Badge>
         <span className="account__email">{auth.email}</span>
-        <button type="button" className="account__button" onClick={auth.signOut}>Sign out</button>
+        <button type="button" className="account__button" onClick={auth.signOut}><Icon name="logout" />Sign out</button>
       </div>
     )
   }
@@ -32,7 +32,7 @@ export default function AccountMenu({ auth }) {
 
   return (
     <div className="account">
-      <button type="button" className="account__button" aria-expanded={open} onClick={() => setOpen(!open)}>Sign in</button>
+      <button type="button" className="account__button" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="user" />Sign in</button>
       {open && (
         <form className="account__form" onSubmit={submit} aria-label="Sign in">
           <label>Email<input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>

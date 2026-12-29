@@ -1,9 +1,11 @@
 import { getSensorStatus } from '../utils/sensors.js'
+import { Icon } from './ui'
 
 export default function SensorList({ sensors, now, selectedId, onSelect }) {
   return (
     <section className="sensor-list" id="sensor-list" tabIndex={-1} aria-label="Sensors">
       <h2 className="sensor-list__title">
+        <Icon name="pin" />
         Sensors <span className="sensor-list__count">({sensors?.length ?? 0})</span>
       </h2>
       <ul className="sensor-list__items">

@@ -1,10 +1,11 @@
 import { timeAgo } from '../utils/time.js'
-import { Badge } from './ui'
+import { Badge, Icon } from './ui'
 
 export default function AlertList({ alerts, error, now, selectedSensorId, onSelectSensor, onAcknowledge, pendingIds = [], ackError, canAcknowledge = true }) {
   return (
     <section className="alert-list" aria-label="Alerts">
       <h2 className="alert-list__title">
+        <Icon name="bell" />
         Alerts <span className="alert-list__count">({alerts?.length ?? 0})</span>
       </h2>
       {error && <p className="note note--error">Couldn't load alerts. {error}</p>}

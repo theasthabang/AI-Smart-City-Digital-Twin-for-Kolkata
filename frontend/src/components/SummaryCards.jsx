@@ -1,6 +1,6 @@
 import { formatAqi, getAqiCategory } from '../utils/aqi.js'
 import { summarize } from '../utils/sensors.js'
-import { Card, Stat } from './ui'
+import { Card, Icon, Stat } from './ui'
 
 // alertCount: number of ACTIVE alerts (not yet acknowledged), or null while it is unknown (loading, or the alerts API failed)
 export default function SummaryCards({ sensors, now, loading = false, alertCount = null }) {
@@ -13,7 +13,7 @@ export default function SummaryCards({ sensors, now, loading = false, alertCount
     <section className="tiles" aria-label="City summary" aria-busy={waiting}>
       <Card>
         <Stat
-          label="City average AQI"
+          label={<><Icon name="gauge" />City average AQI</>}
           loading={waiting}
           value={hasLive ? formatAqi(s.avg) : '—'}
           hint={
@@ -30,7 +30,7 @@ export default function SummaryCards({ sensors, now, loading = false, alertCount
       </Card>
       <Card>
         <Stat
-          label="Worst sensor"
+          label={<><Icon name="pin" />Worst sensor</>}
           size="md"
           loading={waiting}
           value={hasLive ? s.worst.name : '—'}
@@ -39,7 +39,7 @@ export default function SummaryCards({ sensors, now, loading = false, alertCount
       </Card>
       <Card>
         <Stat
-          label="Sensors above 200"
+          label={<><Icon name="wave" />Sensors above 200</>}
           loading={waiting}
           value={hasLive ? s.above200 : '—'}
           hint={hasLive ? `of ${s.live} live sensors` : 'No live data'}
@@ -47,7 +47,7 @@ export default function SummaryCards({ sensors, now, loading = false, alertCount
       </Card>
       <Card>
         <Stat
-          label="Active alerts"
+          label={<><Icon name="bell" />Active alerts</>}
           value={alertCount ?? '—'}
           hint={alertCount === null ? 'Not available' : alertCount === 0 ? 'Nothing waiting' : 'not yet acknowledged'}
         />

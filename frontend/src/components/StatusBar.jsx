@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNow } from '../hooks/useNow.js'
 import { effectiveStatus } from '../utils/live.js'
 import { timeAgo } from '../utils/time.js'
-import { Badge } from './ui'
+import { Badge, Icon } from './ui'
 
 // Dot color (from the badge tone) + a text label, so the state never relies on color alone.
 const STATUS = {
@@ -28,7 +28,7 @@ export default function StatusBar({ status = 'connecting', lastUpdated, lastMess
   return (
     <>
       <header className="topbar">
-        <h1>Kolkata City Twin</h1>
+        <h1><span className="brand-mark"><Icon name="city" size={18} /></span>Kolkata City Twin</h1>
         {tabs}
         <Badge tone={tone}>{label}</Badge>
         <span className="topbar__updated">

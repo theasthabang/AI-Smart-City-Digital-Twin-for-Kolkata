@@ -1,32 +1,32 @@
 /* Header tabs and the simulation screen (components/AppTabs.jsx, components/SimulationPanel.jsx). Tokens only. */
-.tabs { display: flex; gap: var(--space-half); }
+.tabs { display: flex; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
 .tab {
-  padding: 6px var(--space-2); cursor: pointer; color: var(--muted);
+  padding: 4px var(--space-2); cursor: pointer; color: var(--muted); font-weight: 500;
   background: none; border: 1px solid transparent; border-radius: var(--radius);
 }
-.tab:hover { color: var(--text); background: var(--accent-soft); }
+.tab:hover { color: var(--text); }
 /* The selected tab: a border, bold text AND color, so it is not only a color change. */
-.tab[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.tab[aria-selected="true"] { color: var(--accent); background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-sm); font-weight: 600; }
 
 /* A tab panel fills the space under the header. `hidden` must win over display: flex. */
 .tabpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tabpanel[hidden] { display: none; }
 
-.sim { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-2); }
-.sim > * { max-width: 960px; }
+.sim { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-3); }
+.sim > * { max-width: 960px; margin-left: auto; margin-right: auto; }
 .sim__head { display: flex; align-items: center; gap: var(--space-1); margin-bottom: var(--space-1); }
 .sim__head h2 { font-size: var(--text-lg); font-weight: 600; }
 .sim__intro { margin-bottom: var(--space-2); color: var(--muted); }
 .sim__intro strong { color: var(--text); }
 .sim__section { margin: var(--space-2) 0 var(--space-1); font-size: var(--text-sm); font-weight: 600; }
 
-.sim__controls { margin-bottom: var(--space-2); }
+.sim__controls { margin-bottom: var(--space-2); padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
 .sim__slider-label { display: block; font-weight: 600; }
 .sim__slider-row { display: flex; align-items: center; gap: var(--space-2); max-width: 480px; margin-top: var(--space-half); }
 .sim__slider-row input[type="range"] { flex: 1; min-height: 32px; accent-color: var(--accent); }
 .sim__slider-value { min-width: 4ch; font-size: var(--text-lg); font-weight: 600; }
 
-.sim__cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
+.sim__cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .sim-card__title { margin-bottom: var(--space-half); font-size: var(--text-md); font-weight: 600; }
 .sim-card__plan, .sim-card__label { font-size: var(--text-xs); color: var(--muted); }
 .sim-card__value { margin: 2px 0 var(--space-1); font-size: var(--text-xl); font-weight: 600; line-height: 1.2; }
@@ -54,7 +54,7 @@
 .sim-preset { margin: 0 var(--space-1) var(--space-1) 0; }
 .sim-preset[aria-pressed="true"] { color: var(--accent-contrast); background: var(--accent); font-weight: 600; }
 
-.sim-advanced { margin: var(--space-2) 0; padding: var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.sim-advanced { margin: var(--space-2) 0; padding: var(--space-1) var(--space-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .sim-advanced summary { cursor: pointer; font-weight: 600; }
 .sim-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-2); }
 .field label { display: block; font-size: var(--text-xs); color: var(--muted); }

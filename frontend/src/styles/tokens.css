@@ -3,15 +3,19 @@
 :root {
   color-scheme: light;
 
-  /* Color */
-  --bg: #F7F8FA;
+  /* Color: neutral surfaces, one teal accent */
+  --bg: #F6F8F9;
   --surface: #FFFFFF;
-  --border: #E5E7EB;
-  --text: #111827;
-  --muted: #6B7280;
-  --accent: #1E3A5F;           /* the one accent: links, focus, selection, chart line */
+  --surface-muted: #F9FAFB;
+  --border: #E4E8EC;
+  --border-strong: #CBD3DA;
+  --text: #101828;
+  --muted: #5D6B7A;
+  --accent: #0F766E;           /* links, focus, selection, primary button, chart line */
+  --accent-hover: #0B5F59;
   --accent-contrast: #FFFFFF;  /* text on top of --accent */
-  --accent-soft: #F6F8FB;      /* quiet hover / selected background */
+  --accent-soft: #EEF7F6;      /* quiet hover / selected background */
+  --focus-ring: #0F766E;
   --skeleton: #E9ECF0;
   --marker-outline: #FFFFFF;   /* thin outline around map markers */
 
@@ -35,9 +39,13 @@
   --space-3: 24px;
   --space-4: 32px;
 
-  --radius: 8px;
-  --panel-width: 360px;
-  --topbar-height: 48px;
+  --radius: 8px;       /* buttons, inputs, rows */
+  --radius-lg: 12px;   /* cards, map, menus */
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow-md: 0 8px 24px rgb(16 24 40 / 0.10);
+  --ease: 160ms ease;  /* every hover and focus transition */
+  --panel-width: 392px;
+  --topbar-height: 60px;
 }
 
 /* Switch with: document.documentElement.dataset.theme = 'dark' */
@@ -49,9 +57,13 @@
   --border: #2B3440;
   --text: #E6E9EE;
   --muted: #9AA4B2;
-  --accent: #8FB0DA;           /* a lighter tint of the same navy, so it stays visible on dark */
+  --surface-muted: #11161D;
+  --border-strong: #3B4655;
+  --accent: #5EC4B8;
+  --accent-hover: #7DD3C8;
   --accent-contrast: #0E1319;
-  --accent-soft: #1B2635;
+  --accent-soft: #162A2A;
+  --focus-ring: #5EC4B8;
   --skeleton: #232B36;
   --marker-outline: #FFFFFF;
 

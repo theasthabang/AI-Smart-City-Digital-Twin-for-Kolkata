@@ -17,7 +17,7 @@ export default function Legend() {
         <li>
           <span className="dot" style={{ background: STALE_COLOR }} aria-hidden="true" />
           <span>
-            No recent data <span className="range">(over 2 min old)</span>
+            No recent data <span className="range">(over 2 min old; real stations 8 h)</span>
           </span>
         </li>
       </ul>
