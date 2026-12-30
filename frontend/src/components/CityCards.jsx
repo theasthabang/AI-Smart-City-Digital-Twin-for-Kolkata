@@ -39,3 +39,36 @@ export function WhatIfCard({ onOpen }) {
     </Card>
   )
 }
+
+// From ml/results.txt (written by ml/train.py): mean absolute error of PM2.5 in µg/m³, test data from 1 October 2026.
+// "Simple" is the best of three no-model guesses at that horizon. Update these numbers after training again.
+const ACCURACY = [
+  { ahead: '1 hour', model: 5.9, simple: 4.1 },
+  { ahead: '6 hours', model: 11.1, simple: 13.6 },
+  { ahead: '12 hours', model: 12.9, simple: 14.6 },
+  { ahead: '24 hours', model: 14.3, simple: 14.7 },
+  { ahead: 'All hours', model: 12.1, simple: 14.6 },
+]
+
+export function ForecastAccuracy() {
+  return (
+    <Card as="section">
+      <h2 className="insights__title">Forecast accuracy</h2>
+      <table className="accuracy">
+        <thead>
+          <tr><th scope="col">Ahead</th><th scope="col">LightGBM</th><th scope="col">Simple guess</th></tr>
+        </thead>
+        <tbody>
+          {ACCURACY.map((row) => (
+            <tr key={row.ahead}>
+              <th scope="row">{row.ahead}</th>
+              <td className={row.model < row.simple ? 'accuracy__best' : undefined}>{row.model.toFixed(1)}</td>
+              <td className={row.simple < row.model ? 'accuracy__best' : undefined}>{row.simple.toFixed(1)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="note">Average PM2.5 error in µg/m³, lower is better. Real stations only, tested on data from 1 October 2026.</p>
+    </Card>
+  )
+}

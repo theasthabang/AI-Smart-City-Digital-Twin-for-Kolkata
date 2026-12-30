@@ -173,3 +173,11 @@
 .modal__box { width: min(560px, 100%); max-height: 100%; overflow-y: auto; color: var(--text); background: var(--surface); border-radius: var(--radius-lg); box-shadow: 0 20px 50px rgb(0 0 0 / 0.3); }
 .modal__box .panel { border: 0; }
 .map-wrap .leaflet-popup { display: none; } /* the details popup replaces the small map bubble */
+
+
+/* Forecast accuracy table */
+.accuracy { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.accuracy th, .accuracy td { padding: 6px 0; text-align: right; border-bottom: 1px solid var(--border); }
+.accuracy th:first-child { text-align: left; font-weight: 500; }
+.accuracy thead th { color: var(--muted); font-size: var(--text-xs); }
+.accuracy__best { font-weight: 700; color: var(--accent); }

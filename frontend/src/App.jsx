@@ -9,7 +9,7 @@ import SummaryCards from './components/SummaryCards.jsx'
 import Insights from './components/Insights.jsx'
 import CityTrend from './components/CityTrend.jsx'
 import SensorSearch from './components/SensorSearch.jsx'
-import { SystemStatus, WhatIfCard } from './components/CityCards.jsx'
+import { ForecastAccuracy, SystemStatus, WhatIfCard } from './components/CityCards.jsx'
 import { useCityTrend } from './hooks/useCityTrend.js'
 import MapView from './components/MapView.jsx'
 import Legend from './components/Legend.jsx'
@@ -124,6 +124,7 @@ export default function App() {
               </label>
             </div>
             <Insights sensors={sensors} alerts={alertState.alerts} now={now} onSelect={setSelectedId}>
+                            <ForecastAccuracy />
               <SystemStatus status={status} sensors={sensors} now={now} />
               <WhatIfCard onOpen={() => selectTab('simulation')} />
             </Insights>
