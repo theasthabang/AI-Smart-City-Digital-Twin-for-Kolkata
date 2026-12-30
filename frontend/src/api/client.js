@@ -55,6 +55,9 @@ export const getLatest = (signal) => request('/sensors/latest', signal)
 export const getHistory = (id, hours = 24, signal) =>
   request(`/sensors/${id}/history?hours=${hours}`, signal)
 
+// GET /city/trend -> [{ timestamp, aqi }, ...]: the average of the simulated sensors, oldest first
+export const getCityTrend = (signal) => request('/city/trend?hours=24', signal)
+
 // GET /sensors/{id}/forecast -> [{ target_time, aqi_pred, aqi_low, aqi_high, method, made_at }, ...] (empty until a forecast exists)
 export const getForecast = (id, signal) => request(`/sensors/${id}/forecast`, signal)
 

@@ -1,0 +1,175 @@
+/* App frame: sidebar, header, page spacing and the responsive rules. Loaded last, so it refines the earlier files. */
+:root { --radius-lg: 14px; --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.04); --sidebar-width: 224px; --nav-height: 60px; }
+
+.app { flex-direction: row; overflow: hidden; }
+.shell { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+
+/* ---- Sidebar ---- */
+.sidebar { display: flex; flex: none; flex-direction: column; gap: var(--space-2); width: var(--sidebar-width); padding: var(--space-2) 12px; background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; }
+.sidebar__brand { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 4px; font-size: var(--text-md); font-weight: 600; letter-spacing: -0.01em; }
+.sidebar .tabs { flex-direction: column; gap: 4px; padding: 0; background: none; border: 0; }
+.sidebar .tab, .nav-button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 11px; text-align: left; white-space: nowrap; cursor: pointer; color: var(--muted); font-weight: 500; background: none; border: 1px solid transparent; border-radius: var(--radius); }
+.sidebar .tab:hover, .nav-button:hover { color: var(--text); background: var(--surface-muted); }
+.sidebar .tab[aria-selected="true"], .nav-button[aria-current="page"] { color: var(--accent); background: var(--accent-soft); border-color: transparent; box-shadow: none; font-weight: 600; }
+.sidebar__foot { display: flex; flex-direction: column; gap: 4px; margin-top: auto; }
+
+.app--collapsed .sidebar { width: 68px; }
+.app--collapsed .sidebar .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.app--collapsed .sidebar__collapse .icon { transform: rotate(180deg); }
+
+/* ---- Header ---- */
+.topbar__title { display: flex; align-items: center; min-width: 0; }
+.topbar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.topbar__page { font-size: var(--text-lg); font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; }
+
+/* ---- Cards ---- */
+.card { padding: var(--space-2) 20px; }
+.stat__value--lg { font-size: var(--text-xl); line-height: 1.2; letter-spacing: -0.02em; }
+.stat__label .icon { padding: 5px; width: 26px; height: 26px; background: var(--accent-soft); border-radius: var(--radius); }
+
+/* ---- Pages (settings, simulation, admin) ---- */
+.page { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-3); }
+.page > * { max-width: 720px; margin: 0 auto var(--space-2); }
+.page__title { font-size: var(--text-lg); font-weight: 600; }
+.page__heading { margin-bottom: 12px; font-size: var(--text-md); font-weight: 600; }
+.facts { display: grid; gap: var(--space-1); margin: 0 0 var(--space-1); }
+.facts div { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.facts dt { min-width: 64px; color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
+.segmented button { min-height: 34px; padding: 0 var(--space-3); cursor: pointer; color: var(--muted); background: none; border: 1px solid transparent; border-radius: var(--radius); }
+.segmented button[aria-pressed="true"] { color: var(--accent); background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-sm); font-weight: 600; }
+
+/* Dark theme: the light map tiles are inverted so the map does not glare. */
+[data-theme="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85); }
+
+/* ---- Laptop and tablet: give the map room by narrowing the menu and the side panel ---- */
+@media (min-width: 801px) and (max-width: 1180px) {
+  :root { --panel-width: 320px; }
+  .sidebar { width: 68px; }
+  .sidebar .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .sidebar__collapse { display: none; }
+}
+
+/* ---- Phone: the menu becomes a bottom bar ---- */
+@media (max-width: 800px) {
+  .app { flex-direction: column; }
+  .shell { order: 0; }
+  .sidebar, .app--collapsed .sidebar { order: 1; flex-direction: row; gap: 4px; width: 100%; min-height: var(--nav-height); padding: 4px; overflow: visible; border-right: 0; border-top: 1px solid var(--border); }
+  .sidebar__brand, .sidebar__collapse { display: none; }
+  .sidebar .tabs { flex: 3; flex-direction: row; min-width: 0; }
+  .sidebar__foot { flex: 1; min-width: 0; margin: 0; }
+  .sidebar .tab, .nav-button { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 50px; padding: 0 2px; font-size: 11px; }
+  .sidebar .nav-label, .app--collapsed .sidebar .nav-label { position: static; width: auto; height: auto; overflow: hidden; clip: auto; max-width: 100%; text-overflow: ellipsis; }
+  .topbar__title { flex: 1 1 100%; }
+  .topbar h1 { position: static; width: auto; height: auto; overflow: visible; clip: auto; font-size: var(--text-md); }
+  .topbar__page { display: none; }
+  .account { margin-left: auto; }
+  .card { padding: 12px; }
+  .page, .sim, .admin { padding: var(--space-3) var(--space-2); }
+}
+
+@media (max-width: 420px) {
+  .tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .stat__value--lg { font-size: var(--text-lg); }
+  .topbar__updated { display: none; }
+  .metrics { grid-template-columns: minmax(0, 1fr); }
+  .sim-bar { grid-template-columns: minmax(0, 1fr) 4.5em; }
+  .sim-bar__tag { grid-column: 1 / -1; }
+}
+
+/* ---- Dark sidebar: its own colors, in both themes ---- */
+.sidebar { --surface: #141A21; --surface-muted: #1F2730; --text: #F2F5F7; --muted: #9DA9B7; --border: #232C36; --accent: #FFFFFF; --accent-soft: #0F766E; --focus-ring: #7DD3C8; color: var(--text); }
+.sidebar .brand-mark { color: #FFFFFF; background: #0F766E; }
+.sidebar .tab[aria-selected="true"]:hover, .nav-button[aria-current="page"]:hover { color: #FFFFFF; background: #0F766E; }
+
+/* ---- Charts under the map ---- */
+.insights { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.insights__title { font-size: var(--text-md); font-weight: 600; }
+.insights .note { margin-top: 2px; }
+.bars { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; list-style: none; font-size: var(--text-xs); }
+.bars li, .bars__pick { display: grid; grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr) 2.5em; align-items: center; gap: var(--space-1); }
+.bars li:has(.bars__pick) { display: block; }
+.bars strong { text-align: right; }
+.bars__pick { width: 100%; min-height: 24px; padding: 0; cursor: pointer; text-align: left; background: none; border: 0; border-radius: 4px; }
+.bars__pick:hover .bar__label { color: var(--accent); }
+.bar__label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bar__track { height: 8px; overflow: hidden; background: var(--skeleton); border-radius: 4px; }
+.bar__track span { display: block; height: 100%; border-radius: 4px; }
+.bars--second { padding-top: var(--space-1); border-top: 1px solid var(--border); }
+
+/* The dashboard scrolls now: the map keeps a useful height and the charts follow it. */
+@media (min-width: 801px) {
+  .main-col { overflow-y: auto; }
+  .map-wrap { flex: 1 0 clamp(380px, 56vh, 640px); }
+}
+@media (max-width: 1400px) { .insights { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 1100px) { .insights { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- Blue and navy palette ---- */
+:root { --bg: #F3F6FB; --accent: #1D4ED8; --accent-hover: #1E40AF; --accent-soft: #EAF1FF; --focus-ring: #1D4ED8; }
+[data-theme="dark"] { --bg: #0B111C; --accent: #7CA9FF; --accent-hover: #9CC0FF; --accent-contrast: #0B111C; --accent-soft: #17233C; --focus-ring: #7CA9FF; }
+.sidebar { --surface: #0B1F3F; --surface-muted: #14315C; --border: #0B1F3F; --muted: #AFC0DA; --accent-soft: #1D4ED8; --focus-ring: #9CC0FF; }
+.sidebar .brand-mark, .sidebar .tab[aria-selected="true"]:hover, .nav-button[aria-current="page"]:hover { background: #1D4ED8; }
+.sidebar__tag { margin: 0 4px 8px; font-size: var(--text-xs); color: var(--muted); }
+.sidebar__tag strong { display: block; color: var(--text); font-size: var(--text-sm); }
+
+/* ---- Header: search, clock, bell ---- */
+.search { position: relative; flex: 1; max-width: 420px; min-width: 140px; }
+.search input { width: 100%; min-height: 38px; padding: 0 14px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
+.search__results { position: absolute; z-index: 2000; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); }
+.search__results li.note { padding: 8px 10px; }
+.search__results button { width: 100%; min-height: 36px; padding: 0 10px; text-align: left; cursor: pointer; background: none; border: 0; border-radius: var(--radius); }
+.search__results button:hover { background: var(--accent-soft); }
+.topbar__clock { font-size: var(--text-xs); color: var(--muted); white-space: nowrap; }
+.bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; cursor: pointer; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.bell__count { position: absolute; top: -6px; right: -6px; min-width: 18px; padding: 0 4px; font-size: 11px; font-weight: 600; line-height: 18px; color: #FFFFFF; background: #C62828; border-radius: 9px; }
+
+/* ---- Summary cards ---- */
+.tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.card--spark .spark { display: block; width: 100%; height: 28px; margin-top: 4px; }
+.spark path { fill: none; stroke: #0F9D8A; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.card--alerts .stat__label .icon { color: var(--error); background: var(--error-bg); }
+
+/* ---- Trend, alerts, map layer, bottom cards ---- */
+.panel__heading { font-size: var(--text-md); font-weight: 600; }
+.trend__plot { display: flex; gap: 6px; margin-top: var(--space-1); }
+.trend__scale { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--muted); text-align: right; min-width: 3ch; }
+.trend__plot svg { flex: 1; min-width: 0; height: 110px; border-bottom: 1px solid var(--border); }
+.trend__area { fill: rgb(15 157 138 / 0.14); }
+.trend__line { fill: none; stroke: #0F9D8A; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.trend__times { display: flex; justify-content: space-between; margin-left: calc(3ch + 6px); font-size: 11px; color: var(--muted); }
+.alert-item:has(.badge--error) { border-left: 4px solid var(--error); }
+.alert-item:has(.badge--warning) { border-left: 4px solid #D97706; }
+.layer { position: absolute; z-index: 1000; left: var(--space-1); bottom: var(--space-1); }
+.layer select { min-height: 34px; padding: 0 8px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.status-list { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.status-list li { display: flex; align-items: center; gap: var(--space-1); }
+.status-list strong { margin-left: auto; font-size: var(--text-xs); text-align: right; }
+.status-list__dot { background: #D97706; }
+.status-list__dot--ok { background: #16A34A; }
+.what-if { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.what-if h2 { display: flex; align-items: center; gap: var(--space-1); }
+.what-if__button { min-height: 36px; margin-top: auto; padding: 0 var(--space-2); cursor: pointer; font-weight: 600; color: var(--accent-contrast); background: var(--accent); border: 0; border-radius: var(--radius); }
+.what-if__button:hover { background: var(--accent-hover); }
+
+@media (max-width: 1500px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .topbar__clock { display: none; } }
+@media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .topbar__updated { display: none; } }
+@media (max-width: 800px) { .search { order: 5; flex: 1 1 100%; max-width: none; } }
+
+/* Five summary cards without a gap: three and two on a laptop, two and one below that. */
+@media (min-width: 1101px) and (max-width: 1500px) {
+  .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tiles > * { grid-column: span 2; }
+  .tiles > :nth-child(n + 4) { grid-column: span 3; }
+}
+@media (max-width: 1100px) { .tiles > :last-child { grid-column: 1 / -1; } }
+.app--collapsed .sidebar__tag { display: none; }
+@media (max-width: 1180px) { .sidebar__tag { display: none; } }
+
+
+/* Sensor details popup */
+.modal { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(11 31 63 / 0.5); }
+.modal__box { width: min(560px, 100%); max-height: 100%; overflow-y: auto; color: var(--text); background: var(--surface); border-radius: var(--radius-lg); box-shadow: 0 20px 50px rgb(0 0 0 / 0.3); }
+.modal__box .panel { border: 0; }
+.map-wrap .leaflet-popup { display: none; } /* the details popup replaces the small map bubble */

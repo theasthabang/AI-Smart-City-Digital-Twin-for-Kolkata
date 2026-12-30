@@ -86,6 +86,24 @@ def latest_readings():
     }
 
 
+@router.get("/city/trend")
+def city_trend(hours: int = Query(24, ge=1, le=168)):
+    """Average AQI of the simulated sensors in 30-minute buckets, oldest first (for the city trend chart)."""
+    sql = """
+        SELECT date_bin(interval '30 minutes', r.timestamp, TIMESTAMPTZ '2000-01-01 00:00:00+00') AS timestamp,
+               round(avg(r.aqi)::numeric, 1)::float AS aqi
+        FROM readings r
+        JOIN sensors s ON s.id = r.sensor_id
+        WHERE s.type <> 'air_quality_real' AND r.aqi IS NOT NULL
+          AND r.timestamp >= now() - make_interval(hours => :hours)
+          AND r.timestamp <= now()
+        GROUP BY 1
+        ORDER BY 1
+    """
+    with engine.connect() as conn:
+        return [dict(r) for r in conn.execute(text(sql), {"hours": hours}).mappings()]
+
+
 @router.get("/sensors/{sensor_id}/history")
 def sensor_history(
     sensor_id: int,
