@@ -13,7 +13,7 @@
     "truck": 2
   },
   "arrival_rate_per_s": 0.611,
-  "hand_count": null,
-  "error_percent": null,
+    "hand_count": 23,
+  "error_percent": 17.4,
   "lanes": 3
 }
